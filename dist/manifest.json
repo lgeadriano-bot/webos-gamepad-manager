@@ -1,0 +1,14 @@
+{
+  "id": "org.webos.gamepadmanager",
+  "version": "1.0.0",
+  "type": "web",
+  "title": "Bluetooth Gamepad Manager",
+  "appDescription": "Pair Bluetooth LE / Classic gamepads (Xbox Series X/S, DualSense, 8BitDo, etc.) on LG webOS TVs, auto-reconnect on boot, and optionally use your controller as a TV remote (auto-pauses in RetroArch).",
+  "iconUri": "https://raw.githubusercontent.com/lgeadriano-bot/webos-gamepad-manager/main/app/largeIcon.png",
+  "sourceUrl": "https://github.com/lgeadriano-bot/webos-gamepad-manager",
+  "rootRequired": true,
+  "ipkUrl": "https://github.com/lgeadriano-bot/webos-gamepad-manager/releases/download/v1.0.0/org.webos.gamepadmanager_1.0.0_all.ipk",
+  "ipkHash": {
+    "sha256": "ea371152e5fd572aed7cd438c0ef8b490f319dbf89d7c0d60b20d81390409b63"
+  }
+}

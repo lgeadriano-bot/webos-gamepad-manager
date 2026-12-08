@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1920, initial-scale=1.0" />
+  <title>Bluetooth Gamepad Manager</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="header">
+      <div class="header-left">
+        <div class="logo-badge">BT</div>
+        <div>
+          <h1 id="t-title">Bluetooth Gamepad Manager</h1>
+          <p id="t-subtitle" class="subtitle">Pair BLE/Classic gamepads &amp; use them as a TV remote on rooted webOS</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <span id="bt-status-pill" class="pill pill-muted">Checking Bluetooth...</span>
+        <span id="rcu-status-pill" class="pill pill-muted">Remote Mode: ...</span>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <button id="btn-scan" class="btn btn-primary focusable" tabindex="0">Scan for Gamepads</button>
+      <button id="btn-refresh" class="btn focusable" tabindex="0">Refresh List</button>
+      <button id="btn-rcu-toggle" class="btn btn-accent focusable" tabindex="0">Install / Toggle Remote Mode</button>
+      <button id="btn-autoconnect" class="btn focusable" tabindex="0">Install Auto-Connect Daemon</button>
+    </div>
+
+    <div id="status-banner" class="status-banner">Ready. Put your controller in pairing mode and press Scan.</div>
+
+    <main class="grid">
+      <section class="panel">
+        <div class="panel-header">
+          <h2 id="t-paired-title">Paired Devices</h2>
+          <span id="paired-count" class="badge">0</span>
+        </div>
+        <div id="paired-list" class="device-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 id="t-found-title">Discovered Devices</h2>
+          <span id="found-count" class="badge">0</span>
+        </div>
+        <div id="found-list" class="device-list"></div>
+      </section>
+    </main>
+
+    <section class="panel tester-panel">
+      <div class="panel-header">
+        <h2 id="t-tester-title">Live Gamepad Tester &amp; Remote Mapping</h2>
+        <span id="tester-name" class="badge">No gamepad detected</span>
+      </div>
+      <div class="tester-body">
+        <div id="tester-buttons" class="tester-buttons">Press any button on your connected gamepad to test input.</div>
+        <div id="t-mapping" class="mapping-hint">
+          Remote Mode: D-Pad/Stick = Navigate | A = OK | B = Back | LB/RB = Vol -/+ | Guide/Select = Home (auto-pauses in RetroArch)
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
