@@ -403,7 +403,7 @@
       var list = (res && res.devices) ? res.devices : [];
       var paired = [];
       for (var i = 0; i < list.length; i++) {
-        if (list[i].paired) {
+        if (list[i] && list[i].paired !== false) {
           paired.push(list[i]);
         }
       }
