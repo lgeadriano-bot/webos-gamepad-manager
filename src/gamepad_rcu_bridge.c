@@ -189,6 +189,7 @@ int main(void) {
     int prev_sx = 0, prev_sy = 0;
     uint16_t held_key = 0;
     int64_t held_next_rep = 0;
+    int held_interval = 150;
     int64_t last_pause_check = 0;
     int paused = 0;
 
@@ -211,7 +212,7 @@ int main(void) {
         }
 
         struct pollfd pfd = { .fd = ev_fd, .events = POLLIN };
-        int pr = poll(&pfd, 1, 100);
+        int pr = poll(&pfd, 1, 25);
         if (pr < 0) {
             if (errno == EINTR) continue;
             close(ev_fd); ev_fd = -1;
@@ -219,13 +220,15 @@ int main(void) {
         }
 
         t = now_ms();
-        if (pr == 0) {
-            if (!paused && held_key && t >= held_next_rep) {
-                rcu_tap_key(rcu_fd, held_key);
-                held_next_rep = t + 140;
+        if (!paused && held_key && t >= held_next_rep) {
+            rcu_tap_key(rcu_fd, held_key);
+            held_next_rep = t + held_interval;
+            if (held_interval > 45) {
+                held_interval -= 18;
+                if (held_interval < 45) held_interval = 45;
             }
-            continue;
         }
+        if (pr == 0) continue;
 
         if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) {
             close(ev_fd); ev_fd = -1;
@@ -239,18 +242,18 @@ int main(void) {
             if (ev.type == EV_ABS) {
                 if (ev.code == ABS_HAT0X) {
                     uint16_t k = (ev.value < 0) ? KEY_LEFT : (ev.value > 0 ? KEY_RIGHT : 0);
-                    if (k) { rcu_tap_key(rcu_fd, k); held_key = k; held_next_rep = t + 340; }
+                    if (k) { rcu_tap_key(rcu_fd, k); held_key = k; held_interval = 150; held_next_rep = t + 300; }
                     else held_key = 0;
                 } else if (ev.code == ABS_HAT0Y) {
                     uint16_t k = (ev.value < 0) ? KEY_UP : (ev.value > 0 ? KEY_DOWN : 0);
-                    if (k) { rcu_tap_key(rcu_fd, k); held_key = k; held_next_rep = t + 340; }
+                    if (k) { rcu_tap_key(rcu_fd, k); held_key = k; held_interval = 150; held_next_rep = t + 300; }
                     else held_key = 0;
                 } else if (ev.code == ABS_X) {
                     int dir = (ev.value < x_mid - x_dz) ? -1 : ((ev.value > x_mid + x_dz) ? 1 : 0);
                     if (dir != prev_sx) {
                         prev_sx = dir;
                         uint16_t k = (dir < 0) ? KEY_LEFT : (dir > 0 ? KEY_RIGHT : 0);
-                        if (k) { rcu_tap_key(rcu_fd, k); held_key = k; held_next_rep = t + 340; }
+                        if (k) { rcu_tap_key(rcu_fd, k); held_key = k; held_interval = 150; held_next_rep = t + 300; }
                         else if (held_key == KEY_LEFT || held_key == KEY_RIGHT) held_key = 0;
                     }
                 } else if (ev.code == ABS_Y) {
@@ -258,7 +261,7 @@ int main(void) {
                     if (dir != prev_sy) {
                         prev_sy = dir;
                         uint16_t k = (dir < 0) ? KEY_UP : (dir > 0 ? KEY_DOWN : 0);
-                        if (k) { rcu_tap_key(rcu_fd, k); held_key = k; held_next_rep = t + 340; }
+                        if (k) { rcu_tap_key(rcu_fd, k); held_key = k; held_interval = 150; held_next_rep = t + 300; }
                         else if (held_key == KEY_UP || held_key == KEY_DOWN) held_key = 0;
                     }
                 }
