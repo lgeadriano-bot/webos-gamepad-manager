@@ -112,11 +112,12 @@
   }
 
   function lunaCall(uri, params, onResult, subscribe) {
-    if (typeof window.webOSServiceBridge === 'undefined') {
+    var Bridge = window.webOSServiceBridge || window.PalmServiceBridge;
+    if (typeof Bridge === 'undefined') {
       setStatus(STR.noBridge);
       return null;
     }
-    var bridge = new window.webOSServiceBridge();
+    var bridge = new Bridge();
     bridge.onservicecallback = function (raw) {
       var res = {};
       try {
