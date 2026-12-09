@@ -37,6 +37,9 @@
 #ifndef KEY_BACK
 #define KEY_BACK 158
 #endif
+#ifndef KEY_LG_BACK
+#define KEY_LG_BACK 412
+#endif
 #ifndef KEY_HOMEPAGE
 #define KEY_HOMEPAGE 172
 #endif
@@ -263,7 +266,7 @@ int main(void) {
                 if (ev.code == BTN_SOUTH) {
                     rcu_tap_key(rcu_fd, KEY_ENTER);
                 } else if (ev.code == BTN_EAST || ev.code == KEY_BACK || ev.code == BTN_SELECT) {
-                    rcu_tap_key(rcu_fd, KEY_BACK);
+                    rcu_tap_key(rcu_fd, KEY_LG_BACK);
                 } else if (ev.code == BTN_MODE || ev.code == KEY_HOMEPAGE) {
                     launch_home();
                 } else if (ev.code == BTN_TL) {
