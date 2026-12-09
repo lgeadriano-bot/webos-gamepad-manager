@@ -13,6 +13,7 @@ Pair Bluetooth LE / Classic gamepads (Xbox Series X/S, DualSense, 8BitDo, etc.) 
   - **A:** OK / Enter
   - **B:** Back
   - **LB / RB:** Volume Down / Volume Up
+  - **LT / RT:** Channel Down / Channel Up
   - **Guide / Select:** Home (launches `org.webos.smartlauncher` if installed, otherwise `com.webos.app.home`)
   - **Auto-Pause in RetroArch:** Automatically suspends remote injection whenever `retroarch` is running.
 - **Boot Auto-Connect Daemon:** One-click installation of `/var/lib/webosbrew/init.d/03-gamepad-autoconnect`.

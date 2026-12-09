@@ -55,6 +55,24 @@
 #ifndef ABS_RZ
 #define ABS_RZ 0x05
 #endif
+#ifndef ABS_GAS
+#define ABS_GAS 0x09
+#endif
+#ifndef ABS_BRAKE
+#define ABS_BRAKE 0x0a
+#endif
+#ifndef BTN_TL2
+#define BTN_TL2 0x138
+#endif
+#ifndef BTN_TR2
+#define BTN_TR2 0x139
+#endif
+#ifndef KEY_CHANNELUP
+#define KEY_CHANNELUP 402
+#endif
+#ifndef KEY_CHANNELDOWN
+#define KEY_CHANNELDOWN 403
+#endif
 #ifndef KEY_BACK
 #define KEY_BACK 158
 #endif
@@ -253,6 +271,7 @@ int main(void) {
     int ev_fd = -1;
     int x_mid = 32768, x_dz = 16000, y_mid = 32768, y_dz = 16000;
     int prev_sx = 0, prev_sy = 0;
+    int prev_lt = 0, prev_rt = 0;
     float ptr_x = mrcu_max_x * 0.5f, ptr_y = mrcu_max_y * 0.5f;
     float rs_x = 0.0f, rs_y = 0.0f;
     int64_t last_ptr_ms = 0;
@@ -360,6 +379,12 @@ int main(void) {
                 } else if (ev.code == ABS_RZ || ev.code == ABS_RY) {
                     float v = (float)(ev.value - y_mid) / (float)(y_mid > 0 ? y_mid : 32768);
                     rs_y = (v > 0.18f || v < -0.18f) ? v : 0.0f;
+                } else if (ev.code == ABS_BRAKE) {
+                    if (ev.value > 512 && !prev_lt) { prev_lt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELDOWN); }
+                    else if (ev.value < 200) { prev_lt = 0; }
+                } else if (ev.code == ABS_GAS) {
+                    if (ev.value > 512 && !prev_rt) { prev_rt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELUP); }
+                    else if (ev.value < 200) { prev_rt = 0; }
                 }
             } else if (ev.type == EV_KEY && ev.value == 1) {
                 if (ev.code == BTN_SOUTH) {
@@ -374,6 +399,10 @@ int main(void) {
                     run_luna("luna://com.webos.audio/volumeDown", "{}");
                 } else if (ev.code == BTN_TR) {
                     run_luna("luna://com.webos.audio/volumeUp", "{}");
+                } else if (ev.code == BTN_TL2) {
+                    rcu_tap_key(rcu_fd, KEY_CHANNELDOWN);
+                } else if (ev.code == BTN_TR2) {
+                    rcu_tap_key(rcu_fd, KEY_CHANNELUP);
                 }
             }
         }
