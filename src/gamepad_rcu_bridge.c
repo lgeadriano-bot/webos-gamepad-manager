@@ -1,3 +1,15 @@
+/*
+ * gamepad_rcu_bridge.c
+ * Translates Bluetooth gamepad events (/dev/input/js*) into LG webOS RCU keys (/dev/input/eventX "LGE RCU")
+ * when RetroArch is NOT running and /tmp/gamepad_rcu_disabled does not exist.
+ *
+ * Uses Linux Joystick API (/dev/input/js*) so it works reliably even after cold boots
+ * where /dev/input/eventX nodes may return ENODEV.
+ *
+ * Cross-compile:
+ *   zig cc -target arm-linux-gnueabi -O2 -s gamepad_rcu_bridge.c -o gamepad_rcu_bridge
+ */
+
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <errno.h>
@@ -12,9 +24,39 @@
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/time.h>
-#include <sys/types.h>
-#include <time.h>
 #include <unistd.h>
+
+#ifndef KEY_ENTER
+#define KEY_ENTER 28
+#endif
+#ifndef KEY_UP
+#define KEY_UP 103
+#endif
+#ifndef KEY_LEFT
+#define KEY_LEFT 105
+#endif
+#ifndef KEY_RIGHT
+#define KEY_RIGHT 106
+#endif
+#ifndef KEY_DOWN
+#define KEY_DOWN 108
+#endif
+#ifndef KEY_CHANNELUP
+#define KEY_CHANNELUP 402
+#endif
+#ifndef KEY_CHANNELDOWN
+#define KEY_CHANNELDOWN 403
+#endif
+#ifndef KEY_LG_BACK
+#define KEY_LG_BACK 412
+#endif
+
+#define JS_EVENT_BUTTON 0x01
+#define JS_EVENT_AXIS   0x02
+#define JS_EVENT_INIT   0x80
+
+#define JSIOCGAXMAP  _IOR('j', 0x32, uint8_t[64])
+#define JSIOCGBTNMAP _IOR('j', 0x34, uint16_t[512])
 
 #ifndef BTN_SOUTH
 #define BTN_SOUTH 0x130
@@ -28,32 +70,29 @@
 #ifndef BTN_TR
 #define BTN_TR 0x137
 #endif
+#ifndef BTN_TL2
+#define BTN_TL2 0x138
+#endif
+#ifndef BTN_TR2
+#define BTN_TR2 0x139
+#endif
 #ifndef BTN_SELECT
 #define BTN_SELECT 0x13a
 #endif
 #ifndef BTN_MODE
 #define BTN_MODE 0x13c
 #endif
-#ifndef BTN_THUMBR
-#define BTN_THUMBR 0x13e
+#ifndef KEY_BACK
+#define KEY_BACK 158
 #endif
-#ifndef BTN_WEST
-#define BTN_WEST 0x133
+#ifndef KEY_HOMEPAGE
+#define KEY_HOMEPAGE 172
 #endif
-#ifndef BTN_LEFT
-#define BTN_LEFT 0x110
+#ifndef ABS_X
+#define ABS_X 0x00
 #endif
-#ifndef ABS_Z
-#define ABS_Z 0x02
-#endif
-#ifndef ABS_RX
-#define ABS_RX 0x03
-#endif
-#ifndef ABS_RY
-#define ABS_RY 0x04
-#endif
-#ifndef ABS_RZ
-#define ABS_RZ 0x05
+#ifndef ABS_Y
+#define ABS_Y 0x01
 #endif
 #ifndef ABS_GAS
 #define ABS_GAS 0x09
@@ -61,61 +100,41 @@
 #ifndef ABS_BRAKE
 #define ABS_BRAKE 0x0a
 #endif
-#ifndef BTN_TL2
-#define BTN_TL2 0x138
+#ifndef ABS_HAT0X
+#define ABS_HAT0X 0x10
 #endif
-#ifndef BTN_TR2
-#define BTN_TR2 0x139
-#endif
-#ifndef KEY_CHANNELUP
-#define KEY_CHANNELUP 402
-#endif
-#ifndef KEY_CHANNELDOWN
-#define KEY_CHANNELDOWN 403
-#endif
-#ifndef KEY_BACK
-#define KEY_BACK 158
-#endif
-#ifndef KEY_LG_BACK
-#define KEY_LG_BACK 412
-#endif
-#ifndef KEY_HOMEPAGE
-#define KEY_HOMEPAGE 172
+#ifndef ABS_HAT0Y
+#define ABS_HAT0Y 0x11
 #endif
 
-static int find_lge_rcu_evdev(char *out_path, size_t out_sz) {
-    char path[64], name[128];
-    for (int i = 0; i < 32; i++) {
-        snprintf(path, sizeof(path), "/dev/input/event%d", i);
-        int fd = open(path, O_RDWR | O_NONBLOCK);
-        if (fd < 0) continue;
-        memset(name, 0, sizeof(name));
-        if (ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) >= 0) {
-            if (strcmp(name, "LGE RCU") == 0) {
-                if (out_path) snprintf(out_path, out_sz, "%s", path);
-                return fd;
-            }
-        }
-        close(fd);
-    }
-    return -1;
+struct js_event {
+    uint32_t time;
+    int16_t value;
+    uint8_t type;
+    uint8_t number;
+};
+
+static int64_t now_ms(void) {
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return (int64_t)tv.tv_sec * 1000LL + (tv.tv_usec / 1000LL);
 }
 
-static void emit_ev(int fd, uint16_t type, uint16_t code, int32_t value) {
+static void emit_ev(int fd, uint16_t type, uint16_t code, int32_t val) {
     struct input_event ev;
     memset(&ev, 0, sizeof(ev));
     gettimeofday(&ev.time, NULL);
     ev.type = type;
     ev.code = code;
-    ev.value = value;
-    (void)write(fd, &ev, sizeof(ev));
+    ev.value = val;
+    ssize_t r = write(fd, &ev, sizeof(ev));
+    (void)r;
 }
 
 static void rcu_tap_key(int rcu_fd, uint16_t keycode) {
-    if (rcu_fd < 0 || !keycode) return;
     emit_ev(rcu_fd, EV_KEY, keycode, 1);
     emit_ev(rcu_fd, EV_SYN, SYN_REPORT, 0);
-    usleep(35000);
+    usleep(12000);
     emit_ev(rcu_fd, EV_KEY, keycode, 0);
     emit_ev(rcu_fd, EV_SYN, SYN_REPORT, 0);
 }
@@ -157,37 +176,55 @@ static int is_gamepad_name(const char *name) {
     if (strstr(name, "Wireless Controller")) return 1;
     if (strstr(name, "Gamepad")) return 1;
     if (strstr(name, "8BitDo")) return 1;
+    if (strstr(name, "DualSense")) return 1;
+    if (strstr(name, "Pro Controller")) return 1;
     return 0;
 }
 
-static int find_gamepad_evdev(const char *rcu_path, char *bound_path, size_t bound_len, int *abs_x_mid, int *abs_x_dz, int *abs_y_mid, int *abs_y_dz) {
-    char path[64], name[128];
+static int find_lge_rcu_evdev(char *out_path, size_t out_len) {
+    char sys_path[96], path[64], name[128];
     for (int i = 0; i < 32; i++) {
-        snprintf(path, sizeof(path), "/dev/input/event%d", i);
-        int fd = open(path, O_RDONLY | O_NONBLOCK);
-        if (fd < 0) continue;
+        snprintf(sys_path, sizeof(sys_path), "/sys/class/input/event%d/device/name", i);
+        FILE *nf = fopen(sys_path, "r");
+        if (!nf) continue;
         memset(name, 0, sizeof(name));
-        if (ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) >= 0 && is_gamepad_name(name)) {
-            struct input_absinfo ax, ay;
-            *abs_x_mid = 32768; *abs_x_dz = 16000;
-            *abs_y_mid = 32768; *abs_y_dz = 16000;
-            if (ioctl(fd, EVIOCGABS(ABS_X), &ax) == 0 && ax.maximum > ax.minimum) {
-                *abs_x_mid = (ax.maximum + ax.minimum) / 2;
-                *abs_x_dz = (ax.maximum - ax.minimum) / 3;
-            }
-            if (ioctl(fd, EVIOCGABS(ABS_Y), &ay) == 0 && ay.maximum > ay.minimum) {
-                *abs_y_mid = (ay.maximum + ay.minimum) / 2;
-                *abs_y_dz = (ay.maximum - ay.minimum) / 3;
-            }
-            snprintf(bound_path, bound_len, "%s", path);
-            FILE *lf = fopen("/tmp/gamepad_rcu.log", "w");
-            if (lf) {
-                fprintf(lf, "rcu=%s bound=%s name=%s x_mid=%d y_mid=%d\n", rcu_path, path, name, *abs_x_mid, *abs_y_mid);
-                fclose(lf);
-            }
+        if (!fgets(name, sizeof(name) - 1, nf)) { fclose(nf); continue; }
+        fclose(nf);
+        if (strstr(name, "LGE RCU") == NULL) continue;
+        snprintf(path, sizeof(path), "/dev/input/event%d", i);
+        int fd = open(path, O_WRONLY | O_NONBLOCK);
+        if (fd >= 0) {
+            snprintf(out_path, out_len, "%s", path);
             return fd;
         }
-        close(fd);
+    }
+    return -1;
+}
+
+static int find_gamepad_js(const char *rcu_path, char *bound_path, size_t bound_len) {
+    char sys_path[96], path[64], name[128];
+    for (int i = 0; i < 16; i++) {
+        snprintf(sys_path, sizeof(sys_path), "/sys/class/input/js%d/device/name", i);
+        FILE *nf = fopen(sys_path, "r");
+        if (!nf) continue;
+        memset(name, 0, sizeof(name));
+        if (!fgets(name, sizeof(name) - 1, nf)) { fclose(nf); continue; }
+        fclose(nf);
+        size_t nl = strlen(name);
+        while (nl > 0 && (name[nl - 1] == '\n' || name[nl - 1] == '\r')) name[--nl] = '\0';
+        if (!is_gamepad_name(name)) continue;
+
+        snprintf(path, sizeof(path), "/dev/input/js%d", i);
+        int fd = open(path, O_RDONLY | O_NONBLOCK);
+        if (fd < 0) continue;
+
+        snprintf(bound_path, bound_len, "%s", path);
+        FILE *lf = fopen("/tmp/gamepad_rcu.log", "w");
+        if (lf) {
+            fprintf(lf, "rcu=%s bound=%s name=%s\n", rcu_path, path, name);
+            fclose(lf);
+        }
+        return fd;
     }
     return -1;
 }
@@ -213,100 +250,46 @@ static void launch_home(void) {
     }
 }
 
-static int64_t now_ms(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (int64_t)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
-}
-
-static int find_mrcu_evdev(char *out_path, size_t out_len, int *max_x, int *max_y) {
-    char path[64], name[128];
-    *max_x = 1919; *max_y = 1079;
-    for (int i = 0; i < 32; i++) {
-        snprintf(path, sizeof(path), "/dev/input/event%d", i);
-        int fd = open(path, O_WRONLY | O_NONBLOCK);
-        if (fd < 0) continue;
-        memset(name, 0, sizeof(name));
-        if (ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) >= 0 && strstr(name, "LGE M-RCU") != NULL) {
-            struct input_absinfo ax, ay;
-            if (ioctl(fd, EVIOCGABS(ABS_X), &ax) == 0 && ax.maximum > 0) *max_x = ax.maximum;
-            if (ioctl(fd, EVIOCGABS(ABS_Y), &ay) == 0 && ay.maximum > 0) *max_y = ay.maximum;
-            snprintf(out_path, out_len, "%s", path);
-            return fd;
-        }
-        close(fd);
-    }
-    return -1;
-}
-
-static void mrcu_move(int mrcu_fd, int x, int y) {
-    if (mrcu_fd < 0) return;
-    emit_ev(mrcu_fd, EV_ABS, ABS_X, x);
-    emit_ev(mrcu_fd, EV_ABS, ABS_Y, y);
-    emit_ev(mrcu_fd, EV_SYN, SYN_REPORT, 0);
-}
-
-static void mrcu_click(int mrcu_fd) {
-    if (mrcu_fd < 0) return;
-    emit_ev(mrcu_fd, EV_KEY, BTN_LEFT, 1);
-    emit_ev(mrcu_fd, EV_SYN, SYN_REPORT, 0);
-    usleep(18000);
-    emit_ev(mrcu_fd, EV_KEY, BTN_LEFT, 0);
-    emit_ev(mrcu_fd, EV_SYN, SYN_REPORT, 0);
-}
-
 int main(void) {
     signal(SIGCHLD, SIG_IGN);
 
     char rcu_path[64] = {0};
-    char mrcu_path[64] = {0};
     int rcu_fd = -1;
-    int mrcu_fd = -1;
-    int mrcu_max_x = 1919, mrcu_max_y = 1079;
     while (rcu_fd < 0) {
         rcu_fd = find_lge_rcu_evdev(rcu_path, sizeof(rcu_path));
         if (rcu_fd < 0) sleep(1);
     }
-    mrcu_fd = find_mrcu_evdev(mrcu_path, sizeof(mrcu_path), &mrcu_max_x, &mrcu_max_y);
 
-    int ev_fd = -1;
+    int js_fd = -1;
     char bound_path[64] = {0};
-    int x_mid = 32768, x_dz = 16000, y_mid = 32768, y_dz = 16000;
+    uint8_t axmap[64];
+    uint16_t btnmap[512];
+    memset(axmap, 0, sizeof(axmap));
+    memset(btnmap, 0, sizeof(btnmap));
     int prev_sx = 0, prev_sy = 0;
     int prev_lt = 0, prev_rt = 0;
-    float ptr_x = mrcu_max_x * 0.5f, ptr_y = mrcu_max_y * 0.5f;
-    float rs_x = 0.0f, rs_y = 0.0f;
-    int64_t last_ptr_ms = 0;
     uint16_t held_key = 0;
     int64_t held_next_rep = 0;
     int64_t last_pause_check = 0;
-    int64_t last_dev_check = 0;
     int paused = 0;
 
     while (1) {
-        if (ev_fd < 0) {
-            ev_fd = find_gamepad_evdev(rcu_path, bound_path, sizeof(bound_path), &x_mid, &x_dz, &y_mid, &y_dz);
-            if (ev_fd < 0) {
+        if (js_fd < 0) {
+            js_fd = find_gamepad_js(rcu_path, bound_path, sizeof(bound_path));
+            if (js_fd < 0) {
                 held_key = 0;
                 usleep(700000);
                 continue;
             }
+            memset(axmap, 0, sizeof(axmap));
+            memset(btnmap, 0, sizeof(btnmap));
+            ioctl(js_fd, JSIOCGAXMAP, axmap);
+            ioctl(js_fd, JSIOCGBTNMAP, btnmap);
             prev_sx = 0; prev_sy = 0;
             prev_lt = 0; prev_rt = 0;
-            last_dev_check = now_ms();
         }
 
         int64_t t = now_ms();
-        if (t - last_dev_check >= 2000) {
-            last_dev_check = t;
-            struct stat st_path, st_fd;
-            if (stat(bound_path, &st_path) != 0 || fstat(ev_fd, &st_fd) != 0 || st_path.st_ino != st_fd.st_ino) {
-                if (held_key) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
-                close(ev_fd);
-                ev_fd = -1;
-                continue;
-            }
-        }
         if (t - last_pause_check >= 400) {
             paused = is_bridge_paused();
             last_pause_check = t;
@@ -316,12 +299,12 @@ int main(void) {
             }
         }
 
-        struct pollfd pfd = { .fd = ev_fd, .events = POLLIN };
+        struct pollfd pfd = { .fd = js_fd, .events = POLLIN };
         int pr = poll(&pfd, 1, 20);
         if (pr < 0) {
             if (errno == EINTR) continue;
             if (held_key) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
-            close(ev_fd); ev_fd = -1;
+            close(js_fd); js_fd = -1;
             continue;
         }
 
@@ -330,40 +313,31 @@ int main(void) {
             rcu_key_state(rcu_fd, held_key, 2);
             held_next_rep = t + 45;
         }
-        if (!paused && mrcu_fd >= 0 && (rs_x != 0.0f || rs_y != 0.0f) && (t - last_ptr_ms >= 16)) {
-            last_ptr_ms = t;
-            float speed = 28.0f;
-            ptr_x += rs_x * (rs_x < 0 ? -rs_x : rs_x) * speed;
-            ptr_y += rs_y * (rs_y < 0 ? -rs_y : rs_y) * speed;
-            if (ptr_x < 0.0f) ptr_x = 0.0f;
-            if (ptr_y < 0.0f) ptr_y = 0.0f;
-            if (ptr_x > (float)mrcu_max_x) ptr_x = (float)mrcu_max_x;
-            if (ptr_y > (float)mrcu_max_y) ptr_y = (float)mrcu_max_y;
-            mrcu_move(mrcu_fd, (int)ptr_x, (int)ptr_y);
-        }
         if (pr == 0) continue;
 
         if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) {
             if (held_key) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
-            close(ev_fd); ev_fd = -1;
+            close(js_fd); js_fd = -1;
             continue;
         }
 
-        struct input_event ev;
-        while (read(ev_fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
+        struct js_event ev;
+        while (read(js_fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
             if (paused) continue;
+            if (ev.type & JS_EVENT_INIT) continue;
 
-            if (ev.type == EV_ABS) {
-                if (ev.code == ABS_HAT0X) {
-                    uint16_t k = (ev.value < 0) ? KEY_LEFT : (ev.value > 0 ? KEY_RIGHT : 0);
+            if (ev.type == JS_EVENT_AXIS && ev.number < 64) {
+                uint8_t code = axmap[ev.number];
+                if (code == ABS_HAT0X) {
+                    uint16_t k = (ev.value < -10000) ? KEY_LEFT : (ev.value > 10000 ? KEY_RIGHT : 0);
                     if (held_key && held_key != k) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
                     if (k && held_key != k) { rcu_key_state(rcu_fd, k, 1); held_key = k; held_next_rep = t + 200; }
-                } else if (ev.code == ABS_HAT0Y) {
-                    uint16_t k = (ev.value < 0) ? KEY_UP : (ev.value > 0 ? KEY_DOWN : 0);
+                } else if (code == ABS_HAT0Y) {
+                    uint16_t k = (ev.value < -10000) ? KEY_UP : (ev.value > 10000 ? KEY_DOWN : 0);
                     if (held_key && held_key != k) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
                     if (k && held_key != k) { rcu_key_state(rcu_fd, k, 1); held_key = k; held_next_rep = t + 200; }
-                } else if (ev.code == ABS_X) {
-                    int dir = (ev.value < x_mid - x_dz) ? -1 : ((ev.value > x_mid + x_dz) ? 1 : 0);
+                } else if (code == ABS_X) {
+                    int dir = (ev.value < -16000) ? -1 : ((ev.value > 16000) ? 1 : 0);
                     if (dir != prev_sx) {
                         prev_sx = dir;
                         uint16_t k = (dir < 0) ? KEY_LEFT : (dir > 0 ? KEY_RIGHT : 0);
@@ -375,8 +349,8 @@ int main(void) {
                             rcu_key_state(rcu_fd, k, 1); held_key = k; held_next_rep = t + 200;
                         }
                     }
-                } else if (ev.code == ABS_Y) {
-                    int dir = (ev.value < y_mid - y_dz) ? -1 : ((ev.value > y_mid + y_dz) ? 1 : 0);
+                } else if (code == ABS_Y) {
+                    int dir = (ev.value < -16000) ? -1 : ((ev.value > 16000) ? 1 : 0);
                     if (dir != prev_sy) {
                         prev_sy = dir;
                         uint16_t k = (dir < 0) ? KEY_UP : (dir > 0 ? KEY_DOWN : 0);
@@ -388,36 +362,29 @@ int main(void) {
                             rcu_key_state(rcu_fd, k, 1); held_key = k; held_next_rep = t + 200;
                         }
                     }
-                } else if (ev.code == ABS_Z || ev.code == ABS_RX) {
-                    float v = (float)(ev.value - x_mid) / (float)(x_mid > 0 ? x_mid : 32768);
-                    rs_x = (v > 0.18f || v < -0.18f) ? v : 0.0f;
-                } else if (ev.code == ABS_RZ || ev.code == ABS_RY) {
-                    float v = (float)(ev.value - y_mid) / (float)(y_mid > 0 ? y_mid : 32768);
-                    rs_y = (v > 0.18f || v < -0.18f) ? v : 0.0f;
-                } else if (ev.code == ABS_BRAKE) {
-                    if (ev.value > 512 && !prev_lt) { prev_lt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELDOWN); }
-                    else if (ev.value < 200) { prev_lt = 0; }
-                } else if (ev.code == ABS_GAS) {
-                    if (ev.value > 512 && !prev_rt) { prev_rt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELUP); }
-                    else if (ev.value < 200) { prev_rt = 0; }
+                } else if (code == ABS_BRAKE) {
+                    if (ev.value > 8000 && !prev_lt) { prev_lt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELDOWN); }
+                    else if (ev.value < -8000) { prev_lt = 0; }
+                } else if (code == ABS_GAS) {
+                    if (ev.value > 8000 && !prev_rt) { prev_rt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELUP); }
+                    else if (ev.value < -8000) { prev_rt = 0; }
                 }
-            } else if (ev.type == EV_KEY && ev.value == 1) {
-                if (ev.code == BTN_SOUTH) {
+            } else if (ev.type == JS_EVENT_BUTTON && ev.value == 1) {
+                uint16_t bcode = btnmap[ev.number];
+                if (bcode == BTN_SOUTH) {
                     rcu_tap_key(rcu_fd, KEY_ENTER);
-                } else if (ev.code == BTN_THUMBR || ev.code == BTN_WEST) {
-                    mrcu_click(mrcu_fd);
-                } else if (ev.code == BTN_EAST || ev.code == KEY_BACK || ev.code == BTN_SELECT) {
+                } else if (bcode == BTN_EAST || bcode == KEY_BACK || bcode == BTN_SELECT) {
                     rcu_tap_key(rcu_fd, KEY_LG_BACK);
-                } else if (ev.code == BTN_MODE || ev.code == KEY_HOMEPAGE) {
-                    launch_home();
-                } else if (ev.code == BTN_TL) {
+                } else if (bcode == BTN_TL) {
                     run_luna("luna://com.webos.audio/volumeDown", "{}");
-                } else if (ev.code == BTN_TR) {
+                } else if (bcode == BTN_TR) {
                     run_luna("luna://com.webos.audio/volumeUp", "{}");
-                } else if (ev.code == BTN_TL2) {
+                } else if (bcode == BTN_TL2) {
                     rcu_tap_key(rcu_fd, KEY_CHANNELDOWN);
-                } else if (ev.code == BTN_TR2) {
+                } else if (bcode == BTN_TR2) {
                     rcu_tap_key(rcu_fd, KEY_CHANNELUP);
+                } else if (bcode == BTN_MODE || bcode == KEY_HOMEPAGE) {
+                    launch_home();
                 }
             }
         }
