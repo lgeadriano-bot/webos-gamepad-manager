@@ -160,7 +160,7 @@ static int is_gamepad_name(const char *name) {
     return 0;
 }
 
-static int find_gamepad_evdev(const char *rcu_path, int *abs_x_mid, int *abs_x_dz, int *abs_y_mid, int *abs_y_dz) {
+static int find_gamepad_evdev(const char *rcu_path, char *bound_path, size_t bound_len, int *abs_x_mid, int *abs_x_dz, int *abs_y_mid, int *abs_y_dz) {
     char path[64], name[128];
     for (int i = 0; i < 32; i++) {
         snprintf(path, sizeof(path), "/dev/input/event%d", i);
@@ -179,6 +179,7 @@ static int find_gamepad_evdev(const char *rcu_path, int *abs_x_mid, int *abs_x_d
                 *abs_y_mid = (ay.maximum + ay.minimum) / 2;
                 *abs_y_dz = (ay.maximum - ay.minimum) / 3;
             }
+            snprintf(bound_path, bound_len, "%s", path);
             FILE *lf = fopen("/tmp/gamepad_rcu.log", "w");
             if (lf) {
                 fprintf(lf, "rcu=%s bound=%s name=%s x_mid=%d y_mid=%d\n", rcu_path, path, name, *abs_x_mid, *abs_y_mid);
@@ -269,6 +270,7 @@ int main(void) {
     mrcu_fd = find_mrcu_evdev(mrcu_path, sizeof(mrcu_path), &mrcu_max_x, &mrcu_max_y);
 
     int ev_fd = -1;
+    char bound_path[64] = {0};
     int x_mid = 32768, x_dz = 16000, y_mid = 32768, y_dz = 16000;
     int prev_sx = 0, prev_sy = 0;
     int prev_lt = 0, prev_rt = 0;
@@ -278,20 +280,33 @@ int main(void) {
     uint16_t held_key = 0;
     int64_t held_next_rep = 0;
     int64_t last_pause_check = 0;
+    int64_t last_dev_check = 0;
     int paused = 0;
 
     while (1) {
         if (ev_fd < 0) {
-            ev_fd = find_gamepad_evdev(rcu_path, &x_mid, &x_dz, &y_mid, &y_dz);
+            ev_fd = find_gamepad_evdev(rcu_path, bound_path, sizeof(bound_path), &x_mid, &x_dz, &y_mid, &y_dz);
             if (ev_fd < 0) {
                 held_key = 0;
                 usleep(700000);
                 continue;
             }
             prev_sx = 0; prev_sy = 0;
+            prev_lt = 0; prev_rt = 0;
+            last_dev_check = now_ms();
         }
 
         int64_t t = now_ms();
+        if (t - last_dev_check >= 2000) {
+            last_dev_check = t;
+            struct stat st_path, st_fd;
+            if (stat(bound_path, &st_path) != 0 || fstat(ev_fd, &st_fd) != 0 || st_path.st_ino != st_fd.st_ino) {
+                if (held_key) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
+                close(ev_fd);
+                ev_fd = -1;
+                continue;
+            }
+        }
         if (t - last_pause_check >= 400) {
             paused = is_bridge_paused();
             last_pause_check = t;
