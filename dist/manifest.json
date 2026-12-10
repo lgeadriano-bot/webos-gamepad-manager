@@ -9,6 +9,6 @@
   "rootRequired": true,
   "ipkUrl": "https://github.com/lgeadriano-bot/webos-gamepad-manager/releases/download/v1.0.0/org.webos.gamepadmanager_1.0.0_all.ipk",
   "ipkHash": {
-    "sha256": "45e055540551e802f3414bbb16527bd2b73e0343b0676bc90310fca08618febd"
+    "sha256": "6fda6d7ae9a3cfc5d83ea08e3bbd33e0617b46501426f70096d58e9bb46a5f56"
   }
 }

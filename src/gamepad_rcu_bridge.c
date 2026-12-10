@@ -242,6 +242,20 @@ static void run_luna(const char *uri, const char *payload) {
     }
 }
 
+static void notify_ready(void) {
+    const char *icon = "/media/developer/apps/usr/palm/applications/org.webos.gamepadmanager/icon.png";
+    char payload[512];
+    if (access(icon, F_OK) == 0) {
+        snprintf(payload, sizeof(payload),
+            "{\"sourceId\":\"org.webos.gamepadmanager\",\"iconUrl\":\"%s\",\"message\":\"Controlador Bluetooth pronto!\"}",
+            icon);
+    } else {
+        snprintf(payload, sizeof(payload),
+            "{\"sourceId\":\"org.webos.gamepadmanager\",\"message\":\"Controlador Bluetooth pronto!\"}");
+    }
+    run_luna("luna://com.webos.notification/createToast", payload);
+}
+
 static void launch_home(void) {
     if (access("/media/developer/apps/usr/palm/applications/org.webos.smartlauncher/appinfo.json", F_OK) == 0) {
         run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"org.webos.smartlauncher\"}");
@@ -287,6 +301,7 @@ int main(void) {
             ioctl(js_fd, JSIOCGBTNMAP, btnmap);
             prev_sx = 0; prev_sy = 0;
             prev_lt = 0; prev_rt = 0;
+            notify_ready();
         }
 
         int64_t t = now_ms();
