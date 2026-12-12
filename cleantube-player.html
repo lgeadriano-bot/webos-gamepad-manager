@@ -21,6 +21,7 @@
   <script>
     var player = null;
     var ccOn = false;
+    var timer = null;
 
     function getParam(name) {
       var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(window.location.search);
@@ -28,6 +29,23 @@
     }
 
     var videoId = getParam('v');
+    var startSec = parseInt(getParam('t') || '0', 10) || 0;
+
+    function reportProgress() {
+      if (!player || !player.getCurrentTime || !player.getDuration) return;
+      try {
+        var cur = player.getCurrentTime() || 0;
+        var dur = player.getDuration() || 0;
+        var st = player.getPlayerState ? player.getPlayerState() : -1;
+        window.parent.postMessage(JSON.stringify({
+          type: 'progress',
+          videoId: videoId,
+          current: cur,
+          duration: dur,
+          state: st
+        }), '*');
+      } catch (e) {}
+    }
 
     function onYouTubeIframeAPIReady() {
       if (!videoId) return;
@@ -43,6 +61,7 @@
           modestbranding: 1,
           iv_load_policy: 3,
           cc_load_policy: 0,
+          start: startSec,
           hl: 'pt',
           enablejsapi: 1,
           origin: window.location.origin
@@ -51,7 +70,15 @@
           onReady: function (e) {
             try { e.target.unloadModule('captions'); } catch (err) {}
             try { e.target.unloadModule('cc'); } catch (err) {}
+            if (startSec > 2) {
+              try { e.target.seekTo(startSec, true); } catch (err) {}
+            }
             e.target.playVideo();
+            if (timer) clearInterval(timer);
+            timer = setInterval(reportProgress, 600);
+          },
+          onStateChange: function () {
+            reportProgress();
           },
           onApiChange: function (e) {
             if (!ccOn) {
@@ -75,10 +102,12 @@
         var st = player.getPlayerState ? player.getPlayerState() : 1;
         if (st === 1) player.pauseVideo();
         else player.playVideo();
+        setTimeout(reportProgress, 150);
       } else if (msg.action === 'seekBy') {
         var cur = player.getCurrentTime ? player.getCurrentTime() : 0;
         var next = Math.max(0, cur + (msg.seconds || 0));
         player.seekTo(next, true);
+        setTimeout(reportProgress, 150);
       } else if (msg.action === 'toggleCC') {
         ccOn = !ccOn;
         if (ccOn) {
