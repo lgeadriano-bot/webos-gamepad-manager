@@ -201,8 +201,9 @@ static int find_lge_rcu_evdev(char *out_path, size_t out_len) {
     return -1;
 }
 
-static int find_gamepad_js(const char *rcu_path, char *bound_path, size_t bound_len) {
+static int find_gamepad_js(const char *rcu_path, char *bound_path, size_t bound_len, char *bound_mac, size_t mac_len) {
     char sys_path[96], path[64], name[128];
+    bound_mac[0] = '\0';
     for (int i = 0; i < 16; i++) {
         snprintf(sys_path, sizeof(sys_path), "/sys/class/input/js%d/device/name", i);
         FILE *nf = fopen(sys_path, "r");
@@ -218,10 +219,20 @@ static int find_gamepad_js(const char *rcu_path, char *bound_path, size_t bound_
         int fd = open(path, O_RDONLY | O_NONBLOCK);
         if (fd < 0) continue;
 
+        snprintf(sys_path, sizeof(sys_path), "/sys/class/input/js%d/device/uniq", i);
+        FILE *uf = fopen(sys_path, "r");
+        if (uf) {
+            if (fgets(bound_mac, mac_len - 1, uf)) {
+                size_t ml = strlen(bound_mac);
+                while (ml > 0 && (bound_mac[ml - 1] == '\n' || bound_mac[ml - 1] == '\r')) bound_mac[--ml] = '\0';
+            }
+            fclose(uf);
+        }
+
         snprintf(bound_path, bound_len, "%s", path);
         FILE *lf = fopen("/tmp/gamepad_rcu.log", "w");
         if (lf) {
-            fprintf(lf, "rcu=%s bound=%s name=%s\n", rcu_path, path, name);
+            fprintf(lf, "rcu=%s bound=%s name=%s mac=%s\n", rcu_path, path, name, bound_mac);
             fclose(lf);
         }
         return fd;
@@ -242,18 +253,31 @@ static void run_luna(const char *uri, const char *payload) {
     }
 }
 
-static void notify_ready(void) {
+static void notify_toast(const char *msg) {
     const char *icon = "/media/developer/apps/usr/palm/applications/org.webos.gamepadmanager/icon.png";
     char payload[512];
     if (access(icon, F_OK) == 0) {
         snprintf(payload, sizeof(payload),
-            "{\"sourceId\":\"org.webos.gamepadmanager\",\"iconUrl\":\"%s\",\"message\":\"Controlador Bluetooth pronto!\"}",
-            icon);
+            "{\"sourceId\":\"org.webos.gamepadmanager\",\"iconUrl\":\"%s\",\"message\":\"%s\"}",
+            icon, msg);
     } else {
         snprintf(payload, sizeof(payload),
-            "{\"sourceId\":\"org.webos.gamepadmanager\",\"message\":\"Controlador Bluetooth pronto!\"}");
+            "{\"sourceId\":\"org.webos.gamepadmanager\",\"message\":\"%s\"}",
+            msg);
     }
     run_luna("luna://com.webos.notification/createToast", payload);
+}
+
+static void notify_ready(void) {
+    notify_toast("Controlador Bluetooth pronto!");
+}
+
+static void disconnect_gamepad_bt(const char *mac) {
+    if (!mac || strlen(mac) < 11) return;
+    char payload[128];
+    snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", mac);
+    run_luna("luna://com.webos.service.bluetooth2/device/disconnect", payload);
+    notify_toast("Controle desconectado por inatividade (5 min)");
 }
 
 static void launch_home(void) {
@@ -276,6 +300,7 @@ int main(void) {
 
     int js_fd = -1;
     char bound_path[64] = {0};
+    char bound_mac[32] = {0};
     uint8_t axmap[64];
     uint16_t btnmap[512];
     memset(axmap, 0, sizeof(axmap));
@@ -285,11 +310,13 @@ int main(void) {
     uint16_t held_key = 0;
     int64_t held_next_rep = 0;
     int64_t last_pause_check = 0;
+    int64_t last_activity_ms = now_ms();
+    const int64_t IDLE_DISCONNECT_MS = 300000LL; /* 5 minutes */
     int paused = 0;
 
     while (1) {
         if (js_fd < 0) {
-            js_fd = find_gamepad_js(rcu_path, bound_path, sizeof(bound_path));
+            js_fd = find_gamepad_js(rcu_path, bound_path, sizeof(bound_path), bound_mac, sizeof(bound_mac));
             if (js_fd < 0) {
                 held_key = 0;
                 usleep(700000);
@@ -301,6 +328,7 @@ int main(void) {
             ioctl(js_fd, JSIOCGBTNMAP, btnmap);
             prev_sx = 0; prev_sy = 0;
             prev_lt = 0; prev_rt = 0;
+            last_activity_ms = now_ms();
             notify_ready();
         }
 
@@ -308,9 +336,19 @@ int main(void) {
         if (t - last_pause_check >= 400) {
             paused = is_bridge_paused();
             last_pause_check = t;
-            if (paused && held_key) {
-                rcu_key_state(rcu_fd, held_key, 0);
-                held_key = 0;
+            if (paused) {
+                last_activity_ms = t; /* Never auto-disconnect while RetroArch is running */
+                if (held_key) {
+                    rcu_key_state(rcu_fd, held_key, 0);
+                    held_key = 0;
+                }
+            } else if (!held_key && bound_mac[0] != '\0' && (t - last_activity_ms >= IDLE_DISCONNECT_MS)) {
+                disconnect_gamepad_bt(bound_mac);
+                close(js_fd);
+                js_fd = -1;
+                bound_mac[0] = '\0';
+                sleep(3);
+                continue;
             }
         }
 
@@ -340,6 +378,9 @@ int main(void) {
         while (read(js_fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
             if (paused) continue;
             if (ev.type & JS_EVENT_INIT) continue;
+            if (ev.type == JS_EVENT_BUTTON || (ev.type == JS_EVENT_AXIS && (ev.value > 10000 || ev.value < -10000))) {
+                last_activity_ms = t;
+            }
 
             if (ev.type == JS_EVENT_AXIS && ev.number < 64) {
                 uint8_t code = axmap[ev.number];
