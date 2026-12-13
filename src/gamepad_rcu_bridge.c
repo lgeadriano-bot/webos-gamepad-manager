@@ -47,6 +47,9 @@
 #ifndef KEY_CHANNELDOWN
 #define KEY_CHANNELDOWN 403
 #endif
+#ifndef KEY_POWER
+#define KEY_POWER 116
+#endif
 #ifndef KEY_LG_BACK
 #define KEY_LG_BACK 412
 #endif
@@ -79,8 +82,20 @@
 #ifndef BTN_SELECT
 #define BTN_SELECT 0x13a
 #endif
+#ifndef BTN_START
+#define BTN_START 0x13b
+#endif
 #ifndef BTN_MODE
 #define BTN_MODE 0x13c
+#endif
+#ifndef BTN_THUMBL
+#define BTN_THUMBL 0x13d
+#endif
+#ifndef BTN_THUMBR
+#define BTN_THUMBR 0x13e
+#endif
+#ifndef BTN_LEFT
+#define BTN_LEFT 0x110
 #endif
 #ifndef KEY_BACK
 #define KEY_BACK 158
@@ -93,6 +108,18 @@
 #endif
 #ifndef ABS_Y
 #define ABS_Y 0x01
+#endif
+#ifndef ABS_Z
+#define ABS_Z 0x02
+#endif
+#ifndef ABS_RX
+#define ABS_RX 0x03
+#endif
+#ifndef ABS_RY
+#define ABS_RY 0x04
+#endif
+#ifndef ABS_RZ
+#define ABS_RZ 0x05
 #endif
 #ifndef ABS_GAS
 #define ABS_GAS 0x09
@@ -289,8 +316,9 @@ static void disconnect_gamepad_bt(const char *mac) {
         char payload[128];
         snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", bt2_mac);
         run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
+        run_luna("luna://com.webos.service.bluetooth2/gatt/disconnect", payload);
     }
-    notify_toast("Controle desconectado por inatividade (5 min)");
+    notify_toast("Controle desconectado por inatividade (2 min)");
 }
 
 static void reconnect_gamepad_bt(const char *bt2_mac) {
@@ -333,7 +361,10 @@ int main(void) {
     int64_t last_pause_check = 0;
     int64_t last_activity_ms = now_ms();
     int64_t next_reconnect_ms = 0;
-    const int64_t IDLE_DISCONNECT_MS = 300000LL; /* 5 minutes */
+    int64_t guide_down_ms = 0;
+    int guide_power_sent = 0;
+    const int64_t IDLE_DISCONNECT_MS = 120000LL; /* 2 minutes */
+    const int64_t GUIDE_POWER_HOLD_MS = 3000LL;  /* 3 seconds */
     int paused = 0;
 
     while (1) {
@@ -341,6 +372,8 @@ int main(void) {
             js_fd = find_gamepad_js(rcu_path, bound_path, sizeof(bound_path), bound_mac, sizeof(bound_mac));
             if (js_fd < 0) {
                 held_key = 0;
+                guide_down_ms = 0;
+                guide_power_sent = 0;
                 int64_t now = now_ms();
                 if (last_bt2_mac[0] != '\0' && now >= next_reconnect_ms) {
                     reconnect_gamepad_bt(last_bt2_mac);
@@ -366,6 +399,8 @@ int main(void) {
             last_pause_check = t;
             if (paused) {
                 last_activity_ms = t; /* Never auto-disconnect while RetroArch is running */
+                guide_down_ms = 0;
+                guide_power_sent = 0;
                 if (held_key) {
                     rcu_key_state(rcu_fd, held_key, 0);
                     held_key = 0;
@@ -375,8 +410,8 @@ int main(void) {
                 close(js_fd);
                 js_fd = -1;
                 bound_mac[0] = '\0';
-                next_reconnect_ms = now_ms() + 25000LL; /* Wait 25s so Xbox controller powers off cleanly before listening again */
-                sleep(6);
+                next_reconnect_ms = now_ms() + 45000LL; /* Wait 45s so Xbox controller powers off cleanly before listening again */
+                sleep(8);
                 continue;
             }
         }
@@ -395,6 +430,11 @@ int main(void) {
             rcu_key_state(rcu_fd, held_key, 2);
             held_next_rep = t + 45;
         }
+        if (!paused && guide_down_ms > 0 && !guide_power_sent && (t - guide_down_ms >= GUIDE_POWER_HOLD_MS)) {
+            guide_power_sent = 1;
+            notify_toast("Desligando TV...");
+            rcu_tap_key(rcu_fd, KEY_POWER);
+        }
         if (pr == 0) continue;
 
         if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) {
@@ -407,8 +447,15 @@ int main(void) {
         while (read(js_fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
             if (paused) continue;
             if (ev.type & JS_EVENT_INIT) continue;
-            if (ev.type == JS_EVENT_BUTTON || (ev.type == JS_EVENT_AXIS && (ev.value > 10000 || ev.value < -10000))) {
+            if (ev.type == JS_EVENT_BUTTON) {
                 last_activity_ms = t;
+            } else if (ev.type == JS_EVENT_AXIS && ev.number < 64) {
+                uint8_t ac = axmap[ev.number];
+                if (ac == ABS_BRAKE || ac == ABS_GAS) {
+                    if (ev.value > 8000) last_activity_ms = t;
+                } else if (ev.value > 10000 || ev.value < -10000) {
+                    last_activity_ms = t;
+                }
             }
 
             if (ev.type == JS_EVENT_AXIS && ev.number < 64) {
@@ -458,8 +505,10 @@ int main(void) {
                 uint16_t bcode = btnmap[ev.number];
                 if (bcode == BTN_SOUTH) {
                     rcu_tap_key(rcu_fd, KEY_ENTER);
-                } else if (bcode == BTN_EAST || bcode == KEY_BACK || bcode == BTN_SELECT) {
+                } else if (bcode == BTN_EAST || bcode == KEY_BACK) {
                     rcu_tap_key(rcu_fd, KEY_LG_BACK);
+                } else if (bcode == BTN_SELECT || bcode == BTN_START) {
+                    run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
                 } else if (bcode == BTN_TL) {
                     run_luna("luna://com.webos.audio/volumeDown", "{}");
                 } else if (bcode == BTN_TR) {
@@ -468,8 +517,20 @@ int main(void) {
                     rcu_tap_key(rcu_fd, KEY_CHANNELDOWN);
                 } else if (bcode == BTN_TR2) {
                     rcu_tap_key(rcu_fd, KEY_CHANNELUP);
+                } else if (bcode == BTN_THUMBL) {
+                    run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.retroarch.webos\"}");
                 } else if (bcode == BTN_MODE || bcode == KEY_HOMEPAGE) {
-                    launch_home();
+                    guide_down_ms = t;
+                    guide_power_sent = 0;
+                }
+            } else if (ev.type == JS_EVENT_BUTTON && ev.value == 0) {
+                uint16_t bcode = btnmap[ev.number];
+                if (bcode == BTN_MODE || bcode == KEY_HOMEPAGE) {
+                    if (guide_down_ms > 0 && !guide_power_sent) {
+                        launch_home();
+                    }
+                    guide_down_ms = 0;
+                    guide_power_sent = 0;
                 }
             }
         }
