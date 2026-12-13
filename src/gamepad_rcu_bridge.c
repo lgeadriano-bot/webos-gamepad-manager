@@ -272,21 +272,32 @@ static void notify_ready(void) {
     notify_toast("Controlador Bluetooth pronto!");
 }
 
-static void disconnect_gamepad_bt(const char *mac) {
-    if (!mac || strlen(mac) < 17) return;
+static void mac_to_bt2(const char *uniq_mac, char *out_mac, size_t out_len) {
+    out_mac[0] = '\0';
+    if (!uniq_mac || strlen(uniq_mac) < 17) return;
     unsigned int b[6];
-    if (sscanf(mac, "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
-        char rev_mac[32], fwd_mac[32], payload[128];
-        snprintf(rev_mac, sizeof(rev_mac), "%02x:%02x:%02x:%02x:%02x:%02x",
+    if (sscanf(uniq_mac, "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+        snprintf(out_mac, out_len, "%02x:%02x:%02x:%02x:%02x:%02x",
             b[5], b[4], b[3], b[2], b[1], b[0]);
-        snprintf(fwd_mac, sizeof(fwd_mac), "%02x:%02x:%02x:%02x:%02x:%02x",
-            b[0], b[1], b[2], b[3], b[4], b[5]);
-        snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", rev_mac);
-        run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
-        snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", fwd_mac);
+    }
+}
+
+static void disconnect_gamepad_bt(const char *mac) {
+    char bt2_mac[32];
+    mac_to_bt2(mac, bt2_mac, sizeof(bt2_mac));
+    if (bt2_mac[0]) {
+        char payload[128];
+        snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", bt2_mac);
         run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
     }
     notify_toast("Controle desconectado por inatividade (5 min)");
+}
+
+static void reconnect_gamepad_bt(const char *bt2_mac) {
+    if (!bt2_mac || strlen(bt2_mac) < 17) return;
+    char payload[128];
+    snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", bt2_mac);
+    run_luna("luna://com.webos.service.bluetooth2/hid/connect", payload);
 }
 
 static void launch_home(void) {
@@ -310,6 +321,7 @@ int main(void) {
     int js_fd = -1;
     char bound_path[64] = {0};
     char bound_mac[32] = {0};
+    char last_bt2_mac[32] = {0};
     uint8_t axmap[64];
     uint16_t btnmap[512];
     memset(axmap, 0, sizeof(axmap));
@@ -320,6 +332,7 @@ int main(void) {
     int64_t held_next_rep = 0;
     int64_t last_pause_check = 0;
     int64_t last_activity_ms = now_ms();
+    int64_t next_reconnect_ms = 0;
     const int64_t IDLE_DISCONNECT_MS = 300000LL; /* 5 minutes */
     int paused = 0;
 
@@ -328,9 +341,15 @@ int main(void) {
             js_fd = find_gamepad_js(rcu_path, bound_path, sizeof(bound_path), bound_mac, sizeof(bound_mac));
             if (js_fd < 0) {
                 held_key = 0;
+                int64_t now = now_ms();
+                if (last_bt2_mac[0] != '\0' && now >= next_reconnect_ms) {
+                    reconnect_gamepad_bt(last_bt2_mac);
+                    next_reconnect_ms = now + 7000LL; /* Try reconnecting every 7s when controller turns back on */
+                }
                 usleep(700000);
                 continue;
             }
+            mac_to_bt2(bound_mac, last_bt2_mac, sizeof(last_bt2_mac));
             memset(axmap, 0, sizeof(axmap));
             memset(btnmap, 0, sizeof(btnmap));
             ioctl(js_fd, JSIOCGAXMAP, axmap);
@@ -356,6 +375,7 @@ int main(void) {
                 close(js_fd);
                 js_fd = -1;
                 bound_mac[0] = '\0';
+                next_reconnect_ms = now_ms() + 25000LL; /* Wait 25s so Xbox controller powers off cleanly before listening again */
                 sleep(6);
                 continue;
             }
