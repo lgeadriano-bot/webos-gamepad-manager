@@ -273,10 +273,19 @@ static void notify_ready(void) {
 }
 
 static void disconnect_gamepad_bt(const char *mac) {
-    if (!mac || strlen(mac) < 11) return;
-    char payload[128];
-    snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", mac);
-    run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
+    if (!mac || strlen(mac) < 17) return;
+    unsigned int b[6];
+    if (sscanf(mac, "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+        char rev_mac[32], fwd_mac[32], payload[128];
+        snprintf(rev_mac, sizeof(rev_mac), "%02x:%02x:%02x:%02x:%02x:%02x",
+            b[5], b[4], b[3], b[2], b[1], b[0]);
+        snprintf(fwd_mac, sizeof(fwd_mac), "%02x:%02x:%02x:%02x:%02x:%02x",
+            b[0], b[1], b[2], b[3], b[4], b[5]);
+        snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", rev_mac);
+        run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
+        snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", fwd_mac);
+        run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
+    }
     notify_toast("Controle desconectado por inatividade (5 min)");
 }
 
