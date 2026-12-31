@@ -32,6 +32,12 @@
 #ifndef KEY_UP
 #define KEY_UP 103
 #endif
+#ifndef KEY_PAGEUP
+#define KEY_PAGEUP 104
+#endif
+#ifndef KEY_PAGEDOWN
+#define KEY_PAGEDOWN 109
+#endif
 #ifndef KEY_LEFT
 #define KEY_LEFT 105
 #endif
@@ -366,6 +372,7 @@ int main(void) {
     const int64_t IDLE_DISCONNECT_MS = 120000LL; /* 2 minutes */
     const int64_t GUIDE_POWER_HOLD_MS = 3000LL;  /* 3 seconds */
     int paused = 0;
+    int emustation = 0;
 
     while (1) {
         if (js_fd < 0) {
@@ -396,6 +403,7 @@ int main(void) {
         int64_t t = now_ms();
         if (t - last_pause_check >= 400) {
             paused = is_bridge_paused();
+            emustation = (access("/tmp/gamepad_emustation_active", F_OK) == 0);
             last_pause_check = t;
             if (paused) {
                 last_activity_ms = t; /* Never auto-disconnect while RetroArch is running */
@@ -405,6 +413,8 @@ int main(void) {
                     rcu_key_state(rcu_fd, held_key, 0);
                     held_key = 0;
                 }
+            } else if (emustation) {
+                last_activity_ms = t; /* Never auto-disconnect while EmuStation is active */
             } else if (!held_key && bound_mac[0] != '\0' && (t - last_activity_ms >= IDLE_DISCONNECT_MS)) {
                 disconnect_gamepad_bt(bound_mac);
                 close(js_fd);
@@ -495,11 +505,15 @@ int main(void) {
                         }
                     }
                 } else if (code == ABS_BRAKE) {
-                    if (ev.value > 8000 && !prev_lt) { prev_lt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELDOWN); }
-                    else if (ev.value < -8000) { prev_lt = 0; }
+                    if (!emustation) {
+                        if (ev.value > 8000 && !prev_lt) { prev_lt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELDOWN); }
+                        else if (ev.value < -8000) { prev_lt = 0; }
+                    }
                 } else if (code == ABS_GAS) {
-                    if (ev.value > 8000 && !prev_rt) { prev_rt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELUP); }
-                    else if (ev.value < -8000) { prev_rt = 0; }
+                    if (!emustation) {
+                        if (ev.value > 8000 && !prev_rt) { prev_rt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELUP); }
+                        else if (ev.value < -8000) { prev_rt = 0; }
+                    }
                 }
             } else if (ev.type == JS_EVENT_BUTTON && ev.value == 1) {
                 uint16_t bcode = btnmap[ev.number];
@@ -508,25 +522,29 @@ int main(void) {
                 } else if (bcode == BTN_EAST || bcode == KEY_BACK) {
                     rcu_tap_key(rcu_fd, KEY_LG_BACK);
                 } else if (bcode == BTN_SELECT || bcode == BTN_START) {
-                    run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
+                    if (!emustation) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
                 } else if (bcode == BTN_TL) {
-                    run_luna("luna://com.webos.audio/volumeDown", "{}");
+                    if (emustation) rcu_tap_key(rcu_fd, KEY_PAGEUP);
+                    else run_luna("luna://com.webos.audio/volumeDown", "{}");
                 } else if (bcode == BTN_TR) {
-                    run_luna("luna://com.webos.audio/volumeUp", "{}");
+                    if (emustation) rcu_tap_key(rcu_fd, KEY_PAGEDOWN);
+                    else run_luna("luna://com.webos.audio/volumeUp", "{}");
                 } else if (bcode == BTN_TL2) {
-                    rcu_tap_key(rcu_fd, KEY_CHANNELDOWN);
+                    if (!emustation) rcu_tap_key(rcu_fd, KEY_CHANNELDOWN);
                 } else if (bcode == BTN_TR2) {
-                    rcu_tap_key(rcu_fd, KEY_CHANNELUP);
+                    if (!emustation) rcu_tap_key(rcu_fd, KEY_CHANNELUP);
                 } else if (bcode == BTN_THUMBL) {
-                    run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.retroarch.webos\"}");
+                    if (!emustation) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.retroarch.webos\"}");
                 } else if (bcode == BTN_MODE || bcode == KEY_HOMEPAGE) {
-                    guide_down_ms = t;
-                    guide_power_sent = 0;
+                    if (!emustation) {
+                        guide_down_ms = t;
+                        guide_power_sent = 0;
+                    }
                 }
             } else if (ev.type == JS_EVENT_BUTTON && ev.value == 0) {
                 uint16_t bcode = btnmap[ev.number];
                 if (bcode == BTN_MODE || bcode == KEY_HOMEPAGE) {
-                    if (guide_down_ms > 0 && !guide_power_sent) {
+                    if (!emustation && guide_down_ms > 0 && !guide_power_sent) {
                         launch_home();
                     }
                     guide_down_ms = 0;

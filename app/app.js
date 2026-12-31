@@ -1,85 +1,130 @@
 (function () {
   'use strict';
 
-  var isPt = (navigator.language || '').toLowerCase().indexOf('pt') === 0;
+  var rawLang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+  var langCode = rawLang.indexOf('pt') === 0 ? 'pt' : (rawLang.indexOf('es') === 0 ? 'es' : 'en');
+  var isPt = langCode === 'pt';
 
-  var STR = isPt ? {
-    title: 'Gerenciador de Controles Bluetooth',
-    subtitle: 'Pareie controles BLE/Classic e use-os como controle remoto na TV webOS (root)',
-    scan: 'Buscar Controles',
-    scanning: 'Buscando...',
-    refresh: 'Atualizar Lista',
-    rcuToggle: 'Instalar / Alternar Modo Controle Remoto',
-    autoconnect: 'Instalar Auto-Conexao no Boot',
-    pairedTitle: 'Dispositivos Pareados',
-    foundTitle: 'Dispositivos Encontrados',
-    testerTitle: 'Testador de Gamepad & Mapeamento Remoto',
-    ready: 'Pronto. Coloque o controle em modo de pareamento e clique em Buscar Controles.',
-    noPaired: 'Nenhum dispositivo pareado encontrado.',
-    noFound: 'Clique em "Buscar Controles" para procurar controles Bluetooth.',
-    connect: 'Conectar',
-    disconnect: 'Desconectar',
-    unpair: 'Remover',
-    pair: 'Parear & Conectar',
-    connected: 'Conectado',
-    disconnected: 'Desconectado',
-    protectedMr: 'Magic Remote (Protegido)',
-    btOn: 'Bluetooth: Ligado',
-    btOff: 'Bluetooth: Desligado',
-    rcuActive: 'Modo Remoto: Ativo',
-    rcuPaused: 'Modo Remoto: Pausado',
-    rcuNotInstalled: 'Modo Remoto: Nao Instalado',
-    testerIdle: 'Pressione qualquer botao no controle conectado para testar.',
-    testerNone: 'Nenhum gamepad detectado',
-    mapping: 'Atalhos: D-Pad/Analógico = Navegar | A = OK | B = Voltar | LB/RB = Vol -/+ | LT/RT = Canal -/+ | Menu/Select = Configurações | L3 = RetroArch | Guide = Home | Segurar Guide (3s) = Desligar TV | Inatividade: 2 min',
-    noBridge: 'webOSServiceBridge nao encontrado. Execute este app em uma TV LG webOS.',
-    scanningMsg: 'Buscando controles Bluetooth por 15 segundos...',
-    scanDone: 'Busca finalizada.',
-    pairingMsg: 'Pareando com ',
-    connectingMsg: 'Conectando HID em ',
-    rcuInstalled: 'Modo Controle Remoto instalado e ativado!',
-    rcuToggledOn: 'Modo Controle Remoto ativado.',
-    rcuToggledOff: 'Modo Controle Remoto pausado.',
-    autoInstalled: 'Servico de auto-conexao no boot instalado em /var/lib/webosbrew/init.d/03-gamepad-autoconnect!'
-  } : {
-    title: 'Bluetooth Gamepad Manager',
-    subtitle: 'Pair BLE/Classic gamepads & use them as a TV remote on rooted webOS',
-    scan: 'Scan for Gamepads',
-    scanning: 'Scanning...',
-    refresh: 'Refresh List',
-    rcuToggle: 'Install / Toggle Remote Mode',
-    autoconnect: 'Install Auto-Connect Daemon',
-    pairedTitle: 'Paired Devices',
-    foundTitle: 'Discovered Devices',
-    testerTitle: 'Live Gamepad Tester & Remote Mapping',
-    ready: 'Ready. Put your controller in pairing mode and press Scan for Gamepads.',
-    noPaired: 'No paired devices found.',
-    noFound: 'Press "Scan for Gamepads" to search for nearby Bluetooth controllers.',
-    connect: 'Connect',
-    disconnect: 'Disconnect',
-    unpair: 'Unpair',
-    pair: 'Pair & Connect',
-    connected: 'Connected',
-    disconnected: 'Disconnected',
-    protectedMr: 'Magic Remote (Protected)',
-    btOn: 'Bluetooth: ON',
-    btOff: 'Bluetooth: OFF',
-    rcuActive: 'Remote Mode: Active',
-    rcuPaused: 'Remote Mode: Paused',
-    rcuNotInstalled: 'Remote Mode: Not Installed',
-    testerIdle: 'Press any button on your connected gamepad to test input.',
-    testerNone: 'No gamepad detected',
-    mapping: 'Shortcuts: D-Pad/Stick = Navigate | A = OK | B = Back | LB/RB = Vol -/+ | LT/RT = Ch -/+ | Menu/Select = Settings | L3 = RetroArch | Guide = Home | Hold Guide (3s) = Power Off TV | Idle disconnect: 2 min',
-    noBridge: 'webOSServiceBridge not found. Run this app on an LG webOS TV.',
-    scanningMsg: 'Scanning for Bluetooth gamepads for 15 seconds...',
-    scanDone: 'Scan finished.',
-    pairingMsg: 'Pairing with ',
-    connectingMsg: 'Connecting HID to ',
-    rcuInstalled: 'Remote Mode bridge installed and enabled!',
-    rcuToggledOn: 'Remote Mode enabled.',
-    rcuToggledOff: 'Remote Mode paused.',
-    autoInstalled: 'Boot auto-connect daemon installed at /var/lib/webosbrew/init.d/03-gamepad-autoconnect!'
+  var STR_MAP = {
+    pt: {
+      title: 'Gerenciador de Gamepad Bluetooth',
+      subtitle: 'Emparelhe gamepads BLE/Clássicos e use como controle remoto de TV no webOS com root',
+      scan: 'Buscar Gamepads',
+      scanning: 'Buscando...',
+      refresh: 'Atualizar Lista',
+      rcuToggle: 'Instalar / Alternar Modo Controle',
+      autoconnect: 'Instalar Daemon Auto-Conectar',
+      pairedTitle: 'Dispositivos Pareados',
+      foundTitle: 'Dispositivos Descobertos',
+      testerTitle: 'Testador de Gamepad em Tempo Real & Mapeamento',
+      ready: 'Pronto. Coloque o controle em modo de pareamento e pressione Buscar.',
+      noPaired: 'Nenhum dispositivo pareado encontrado.',
+      noFound: 'Pressione "Buscar Gamepads" para procurar controles Bluetooth.',
+      connect: 'Conectar',
+      disconnect: 'Desconectar',
+      unpair: 'Remover',
+      pair: 'Parear & Conectar',
+      connected: 'Conectado',
+      disconnected: 'Desconectado',
+      protectedMr: 'Magic Remote (Protegido)',
+      btOn: 'Bluetooth: ATIVO',
+      btOff: 'Bluetooth: DESLIGADO',
+      rcuActive: 'Modo Controle: ATIVO',
+      rcuPaused: 'Modo Controle: PAUSADO',
+      rcuNotInstalled: 'Modo Controle: OFF',
+      testerIdle: 'Pressione qualquer botão no controle conectado para testar a entrada.',
+      testerNone: 'Nenhum gamepad detectado',
+      mapping: 'ATALHOS: Direcional/Analógico = Navegar | A = OK | B = Voltar | LB/RB = Vol -/+ | LT/RT = Canal -/+ | Menu/Select = Configurações | L3 = RetroArch | Guide = Início | Segurar Guide (3s) = Desligar TV | Desconectar inativo: 2 min',
+      noBridge: 'webOSServiceBridge não encontrado. Execute este app em uma TV LG webOS.',
+      scanningMsg: 'Buscando controles Bluetooth por 15 segundos...',
+      scanDone: 'Busca finalizada.',
+      pairingMsg: 'Pareando com ',
+      connectingMsg: 'Conectando HID em ',
+      rcuInstalled: 'Modo Controle Remoto instalado e ativado!',
+      rcuToggledOn: 'Modo Controle Remoto ativado.',
+      rcuToggledOff: 'Modo Controle Remoto pausado.',
+      autoInstalled: 'Serviço de auto-conexão no boot instalado em /var/lib/webosbrew/init.d/03-gamepad-autoconnect!'
+    },
+    es: {
+      title: 'Administrador de Mandos Bluetooth',
+      subtitle: 'Empareje mandos BLE/Clásicos y úselos como mando de TV en webOS con root',
+      scan: 'Buscar Mandos',
+      scanning: 'Buscando...',
+      refresh: 'Actualizar Lista',
+      rcuToggle: 'Instalar / Alternar Modo Mando',
+      autoconnect: 'Instalar Daemon Auto-Conectar',
+      pairedTitle: 'Dispositivos Emparejados',
+      foundTitle: 'Dispositivos Descubiertos',
+      testerTitle: 'Probador de Mandos en Tiempo Real & Asignación',
+      ready: 'Listo. Ponga el mando en modo de emparejamiento y pulse Buscar.',
+      noPaired: 'No se encontraron dispositivos emparejados.',
+      noFound: 'Pulse "Buscar Mandos" para buscar mandos Bluetooth cercanos.',
+      connect: 'Conectar',
+      disconnect: 'Desconectar',
+      unpair: 'Eliminar',
+      pair: 'Emparejar',
+      connected: 'Conectado',
+      disconnected: 'Desconectado',
+      protectedMr: 'Magic Remote (Protegido)',
+      btOn: 'Bluetooth: ACTIVO',
+      btOff: 'Bluetooth: APAGADO',
+      rcuActive: 'Modo Mando: ACTIVO',
+      rcuPaused: 'Modo Mando: PAUSADO',
+      rcuNotInstalled: 'Modo Mando: OFF',
+      testerIdle: 'Pulse cualquier botón del mando conectado para probar la entrada.',
+      testerNone: 'Ningún mando detectado',
+      mapping: 'ATAJOS: Cruceta/Stick = Navegar | A = OK | B = Atrás | LB/RB = Vol -/+ | LT/RT = Canal -/+ | Menú/Select = Ajustes | L3 = RetroArch | Guide = Inicio | Mantener Guide (3s) = Apagar TV | Desconectar inactivo: 2 min',
+      noBridge: 'webOSServiceBridge no encontrado. Ejecute esta app en una TV LG webOS.',
+      scanningMsg: 'Buscando mandos Bluetooth durante 15 segundos...',
+      scanDone: 'Búsqueda finalizada.',
+      pairingMsg: 'Emparejando con ',
+      connectingMsg: 'Conectando HID a ',
+      rcuInstalled: '¡Modo Mando instalado y activado!',
+      rcuToggledOn: 'Modo Mando activado.',
+      rcuToggledOff: 'Modo Mando pausado.',
+      autoInstalled: '¡Daemon de auto-conexión instalado en /var/lib/webosbrew/init.d/03-gamepad-autoconnect!'
+    },
+    en: {
+      title: 'Bluetooth Gamepad Manager',
+      subtitle: 'Pair BLE/Classic gamepads & use them as a TV remote on rooted webOS',
+      scan: 'Scan for Gamepads',
+      scanning: 'Scanning...',
+      refresh: 'Refresh List',
+      rcuToggle: 'Install / Toggle Remote Mode',
+      autoconnect: 'Install Auto-Connect Daemon',
+      pairedTitle: 'Paired Devices',
+      foundTitle: 'Discovered Devices',
+      testerTitle: 'Live Gamepad Tester & Remote Mapping',
+      ready: 'Ready. Put your controller in pairing mode and press Scan.',
+      noPaired: 'No paired devices found.',
+      noFound: 'Press "Scan for Gamepads" to search for nearby Bluetooth controllers.',
+      connect: 'Connect',
+      disconnect: 'Disconnect',
+      unpair: 'Unpair',
+      pair: 'Pair & Connect',
+      connected: 'Connected',
+      disconnected: 'Disconnected',
+      protectedMr: 'Magic Remote (Protected)',
+      btOn: 'Bluetooth: ACTIVE',
+      btOff: 'Bluetooth: OFF',
+      rcuActive: 'Remote Mode: ENABLED',
+      rcuPaused: 'Remote Mode: PAUSED',
+      rcuNotInstalled: 'Remote Mode: OFF',
+      testerIdle: 'Press any button on your connected gamepad to test input.',
+      testerNone: 'No gamepad detected',
+      mapping: 'Shortcuts: D-Pad/Stick = Navigate | A = OK | B = Back | LB/RB = Vol -/+ | LT/RT = Ch -/+ | Menu/Select = Settings | L3 = RetroArch | Guide = Home | Hold Guide (3s) = Power Off TV | Idle disconnect: 2 min',
+      noBridge: 'webOSServiceBridge not found. Run this app on an LG webOS TV.',
+      scanningMsg: 'Scanning for Bluetooth gamepads for 15 seconds...',
+      scanDone: 'Scan finished.',
+      pairingMsg: 'Pairing with ',
+      connectingMsg: 'Connecting HID to ',
+      rcuInstalled: 'Remote Mode bridge installed and enabled!',
+      rcuToggledOn: 'Remote Mode enabled.',
+      rcuToggledOff: 'Remote Mode paused.',
+      autoInstalled: 'Boot auto-connect daemon installed at /var/lib/webosbrew/init.d/03-gamepad-autoconnect!'
+    }
   };
+  var STR = STR_MAP[langCode] || STR_MAP.en;
 
   var APP_DIR = '/media/developer/apps/usr/palm/applications/org.webos.gamepadmanager';
   var isScanning = false;
@@ -96,6 +141,8 @@
   }
 
   function applyLocalization() {
+    document.body.classList.remove('lang-pt', 'lang-es', 'lang-en');
+    document.body.classList.add('lang-' + langCode);
     $('t-title').textContent = STR.title;
     $('t-subtitle').textContent = STR.subtitle;
     $('btn-scan').textContent = STR.scan;
@@ -284,6 +331,7 @@
   }
 
   function renderPaired(devices) {
+    devices = (devices || []).filter(function (d) { return !isMagicRemote(d); });
     var container = $('paired-list');
     container.innerHTML = '';
     $('paired-count').textContent = String(devices.length);
@@ -316,33 +364,26 @@
         var actions = document.createElement('div');
         actions.className = 'device-actions';
 
-        if (isMagicRemote(dev)) {
-          var badge = document.createElement('span');
-          badge.className = 'badge';
-          badge.textContent = STR.protectedMr;
-          actions.appendChild(badge);
-        } else {
-          var btnConn = document.createElement('button');
-          btnConn.className = 'btn btn-sm ' + (isConnected ? '' : 'btn-primary') + ' focusable';
-          btnConn.textContent = isConnected ? STR.disconnect : STR.connect;
-          btnConn.onclick = function () {
-            if (isConnected) {
-              disconnectHid(dev.address, dev.name);
-            } else {
-              connectHid(dev.address, dev.name);
-            }
-          };
+        var btnConn = document.createElement('button');
+        btnConn.className = 'btn btn-sm ' + (isConnected ? '' : 'btn-primary') + ' focusable';
+        btnConn.textContent = isConnected ? STR.disconnect : STR.connect;
+        btnConn.onclick = function () {
+          if (isConnected) {
+            disconnectHid(dev.address, dev.name);
+          } else {
+            connectHid(dev.address, dev.name);
+          }
+        };
 
-          var btnUnpair = document.createElement('button');
-          btnUnpair.className = 'btn btn-sm btn-danger focusable';
-          btnUnpair.textContent = STR.unpair;
-          btnUnpair.onclick = function () {
-            unpairDevice(dev.address, dev.name);
-          };
+        var btnUnpair = document.createElement('button');
+        btnUnpair.className = 'btn btn-sm btn-danger focusable';
+        btnUnpair.textContent = STR.unpair;
+        btnUnpair.onclick = function () {
+          unpairDevice(dev.address, dev.name);
+        };
 
-          actions.appendChild(btnConn);
-          actions.appendChild(btnUnpair);
-        }
+        actions.appendChild(btnConn);
+        actions.appendChild(btnUnpair);
 
         card.appendChild(info);
         card.appendChild(actions);
@@ -482,8 +523,29 @@
     window.requestAnimationFrame(pollGamepadTester);
   }
 
+  function returnToEmuStation() {
+    try {
+      if (window.PalmServiceBridge) {
+        var b = new window.PalmServiceBridge();
+        b.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id: 'org.webos.emustation' }));
+        return;
+      }
+    } catch (e) {}
+    try {
+      var x = new XMLHttpRequest();
+      x.open('POST', 'http://127.0.0.1:18420/api/launch-app', true);
+      x.setRequestHeader('Content-Type', 'application/json');
+      x.send(JSON.stringify({ id: 'org.webos.emustation' }));
+    } catch (e) {}
+  }
+
   function setupKeyboardNav() {
     document.addEventListener('keydown', function (e) {
+      if (e.keyCode === 461 || e.keyCode === 27 || e.keyCode === 8) {
+        e.preventDefault();
+        returnToEmuStation();
+        return;
+      }
       var focusables = Array.prototype.slice.call(document.querySelectorAll('.focusable'));
       if (!focusables.length) {
         return;
@@ -495,10 +557,6 @@
       } else if (e.keyCode === 37 || e.keyCode === 38) {
         e.preventDefault();
         focusables[(idx - 1 + focusables.length) % focusables.length].focus();
-      } else if (e.keyCode === 461) {
-        if (window.webOSSystem && window.webOSSystem.platformBack) {
-          window.webOSSystem.platformBack();
-        }
       }
     });
   }

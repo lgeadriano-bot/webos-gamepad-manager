@@ -4,243 +4,358 @@
   padding: 0;
 }
 
-body {
+html, body {
   width: 1920px;
   height: 1080px;
   overflow: hidden;
-  background: #141416;
-  color: #f2f2f4;
-  font-family: "LG Smart UI", "Segoe UI", Roboto, Arial, sans-serif;
+  background-color: #0d1118;
+  background-image: url('bg_ui_en.jpg?v=4');
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  color: #f8fafc;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+
+body.lang-pt {
+  background-image: url('bg_ui_pt.jpg?v=4');
+}
+
+body.lang-es {
+  background-image: url('bg_ui_es.jpg?v=4');
+}
+
+body.lang-en {
+  background-image: url('bg_ui_en.jpg?v=4');
 }
 
 #app {
-  width: 100%;
-  height: 100%;
-  padding: 36px 56px;
-  display: flex;
-  flex-direction: column;
+  position: relative;
+  width: 1920px;
+  height: 1080px;
 }
 
+/* =========================================================
+   1. HEADER ZONE
+   ========================================================= */
 .header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 24px;
-  padding-bottom: 18px;
-  border-bottom: 1px solid #2a2a2e;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 170px;
 }
 
 .logo-badge {
-  width: 58px;
-  height: 58px;
-  border-radius: 10px;
-  background: #26262a;
-  border: 1px solid #3c3c42;
+  display: none; /* Crimson BT emblem already rendered in background */
+}
+
+.header-left {
+  position: absolute;
+  left: 214px;
+  top: 56px;
+}
+
+h1#t-title {
+  height: 52px;
+  line-height: 52px;
+  padding: 0 12px;
+  font-size: 32px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.01em;
+}
+
+p#t-subtitle {
+  margin-top: 8px;
+  height: 30px;
+  line-height: 30px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+/* In PT and ES, title & subtitle are baked into the background artwork */
+body.lang-pt #t-title,
+body.lang-pt #t-subtitle,
+body.lang-es #t-title,
+body.lang-es #t-subtitle {
+  opacity: 0;
+}
+
+/* Status Pills (right side) - opaque inner fill covers baked placeholder in PT/ES */
+.header-right {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 170px;
+  pointer-events: none;
+}
+
+#bt-status-pill {
+  position: absolute;
+  left: 1274px;
+  top: 80px;
+  width: 308px;
+  height: 50px;
+  border-radius: 12px;
+  background: #1a212d;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  padding: 0 14px;
+  font-size: 15px;
   font-weight: 700;
-  letter-spacing: 0.5px;
-  color: #f2f2f4;
-  margin-right: 20px;
+  color: #38bdf8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-h1 {
-  font-size: 32px;
-  font-weight: 600;
-  letter-spacing: -0.2px;
-  color: #ffffff;
-}
-
-.subtitle {
-  font-size: 17px;
-  color: #9b9ba4;
-  margin-top: 4px;
-}
-
-.header-right {
+#rcu-status-pill {
+  position: absolute;
+  left: 1614px;
+  top: 80px;
+  width: 249px;
+  height: 50px;
+  border-radius: 12px;
+  background: #1a212d;
   display: flex;
   align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f59e0b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.pill {
-  padding: 9px 16px;
-  border-radius: 6px;
-  font-size: 15px;
-  font-weight: 600;
-  margin-left: 12px;
-  border: 1px solid #34343a;
-  background: #1f1f23;
+body.lang-en #bt-status-pill {
+  left: 1242px;
+  top: 58px;
+  width: 274px;
+  height: 48px;
+}
+
+body.lang-en #rcu-status-pill {
+  left: 1554px;
+  top: 58px;
+  width: 274px;
+  height: 48px;
 }
 
 .pill-ok {
-  color: #6ee79c;
-  border-color: #26593a;
-  background: #172b1f;
+  color: #4ade80 !important;
+  text-shadow: 0 0 10px rgba(74, 222, 128, 0.45);
 }
 
-.pill-warn {
-  color: #f5c969;
-  border-color: #5e491c;
-  background: #2b2314;
+.pill-warn, .pill-err {
+  color: #fb7185 !important;
 }
 
-.pill-muted {
-  color: #b4b4bc;
-}
-
+/* =========================================================
+   2. TOOLBAR ZONE (4 Interactive Buttons)
+   ========================================================= */
 .toolbar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 290px;
+}
+
+.toolbar .btn {
+  position: absolute;
+  top: 218px;
+  height: 66px;
+  border-radius: 14px;
+  background: transparent;
+  border: 3px solid transparent;
+  /* Text is already baked cleanly in EN, PT, and ES button frames */
+  color: transparent;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
+}
+
+#btn-scan {
+  left: 50px;
+  width: 404px;
+}
+
+#btn-refresh {
+  left: 476px;
+  width: 328px;
+}
+
+#btn-rcu-toggle {
+  left: 825px;
+  width: 511px;
+}
+
+#btn-autoconnect {
+  left: 1358px;
+  width: 511px;
+}
+
+body.lang-en .toolbar .btn {
+  top: 194px;
+  height: 66px;
+}
+
+body.lang-en #btn-scan { left: 82px; width: 422px; }
+body.lang-en #btn-refresh { left: 530px; width: 300px; }
+body.lang-en #btn-rcu-toggle { left: 856px; width: 474px; }
+body.lang-en #btn-autoconnect { left: 1356px; width: 484px; }
+
+/* Golden/Crimson glowing focus outline without distorting baked text */
+.toolbar .btn:focus,
+.toolbar .btn:hover {
+  background: rgba(250, 204, 21, 0.12);
+  border: 3px solid #fde047;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.78), 0 0 8px rgba(255, 36, 66, 0.55);
+}
+
+/* =========================================================
+   3. STATUS BANNER ZONE
+   ========================================================= */
+.status-banner {
+  position: absolute;
+  left: 58px;
+  top: 318px;
+  width: 1490px;
+  height: 52px;
+  border-radius: 10px;
+  background: #1b222e;
   display: flex;
   align-items: center;
-  margin-bottom: 18px;
-}
-
-.btn {
-  background: #242428;
-  color: #ececef;
-  border: 2px solid #35353b;
-  border-radius: 8px;
-  padding: 13px 24px;
-  font-size: 18px;
+  padding: 0 20px;
+  font-size: 16px;
   font-weight: 600;
-  cursor: pointer;
-  margin-right: 14px;
-  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.btn-primary {
-  background: #107c10;
-  border-color: #169416;
-  color: #ffffff;
+body.lang-en .status-banner {
+  left: 88px;
+  top: 288px;
+  width: 1450px;
+  height: 46px;
 }
 
-.btn-accent {
-  background: #2c2c32;
-  border-color: #484852;
-  color: #ffffff;
-}
-
-.btn-danger {
-  background: #7f1d1d;
-  border-color: #991b1b;
-  color: #ffffff;
-}
-
-.btn-sm {
-  padding: 8px 16px;
-  font-size: 15px;
-  margin-right: 10px;
-}
-
-.btn:focus,
-.focusable:focus {
-  outline: none;
-  border-color: #ffffff;
-  background: #34343b;
-  color: #ffffff;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
-}
-
-.btn-primary:focus {
-  background: #149614;
-  border-color: #ffffff;
-}
-
-.status-banner {
-  background: #1d1d21;
-  border: 1px solid #2e2e34;
-  border-left: 4px solid #a1a1aa;
-  border-radius: 6px;
-  padding: 13px 18px;
-  font-size: 17px;
-  color: #d4d4d8;
-  margin-bottom: 20px;
-}
-
+/* =========================================================
+   4. MIDDLE DEVICE PANELS (Paired & Discovered)
+   ========================================================= */
 .grid {
+  position: absolute;
+  left: 50px;
+  top: 404px;
+  width: 1819px;
+  height: 294px;
   display: flex;
-  flex: 1;
-  min-height: 0;
-  margin-bottom: 20px;
+  justify-content: space-between;
 }
 
-.panel {
-  flex: 1;
-  background: #1c1c20;
-  border: 1px solid #2c2c32;
-  border-radius: 10px;
-  padding: 20px 24px;
+body.lang-en .grid {
+  left: 82px;
+  top: 362px;
+  width: 1756px;
+  height: 306px;
+}
+
+.grid .panel {
+  width: 896px;
+  height: 100%;
+  background: transparent;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  overflow: hidden;
 }
 
-.grid .panel:first-child {
-  margin-right: 22px;
+body.lang-en .grid .panel {
+  width: 864px;
 }
 
-.panel-header {
+.grid .panel-header {
+  height: 64px;
+  padding: 0 22px 0 26px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid #2a2a30;
+}
+
+body.lang-en .grid .panel-header {
+  height: 56px;
 }
 
 .panel-header h2 {
   font-size: 20px;
-  font-weight: 600;
-  color: #f4f4f5;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: 0.02em;
+}
+
+body.lang-pt .panel-header h2,
+body.lang-es .panel-header h2 {
+  opacity: 0;
 }
 
 .badge {
-  background: #27272c;
-  color: #d4d4d8;
-  border: 1px solid #383840;
-  padding: 4px 12px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 600;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 800;
+  color: #fde047;
+  background: transparent;
 }
 
 .device-list {
   flex: 1;
+  margin: 10px 22px 14px;
   overflow-y: auto;
-  padding-right: 6px;
+  display: flex;
+  flex-direction: column;
+  padding: 2px;
 }
 
-.device-card {
-  background: #232328;
-  border: 1px solid #323238;
-  border-radius: 8px;
-  padding: 15px 18px;
-  margin-bottom: 12px;
+.device-card,
+.device-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.device-info {
-  max-width: 58%;
+  padding: 10px 16px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1.5px solid rgba(220, 38, 38, 0.35);
 }
 
 .device-name {
-  font-size: 19px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
   color: #ffffff;
-  margin-bottom: 4px;
 }
 
 .device-meta {
-  font-size: 14px;
-  color: #9b9ba4;
+  font-size: 13px;
+  color: #94a3b8;
+  margin-top: 2px;
+  font-family: Consolas, monospace;
 }
 
 .device-actions {
@@ -248,33 +363,113 @@ h1 {
   align-items: center;
 }
 
-.empty-state {
-  color: #71717a;
-  font-size: 17px;
-  padding: 28px 10px;
-  text-align: center;
+.device-actions .btn {
+  width: auto;
+  height: 38px;
+  padding: 0 16px;
+  margin-left: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.92);
+  border: 2px solid rgba(148, 163, 184, 0.38);
+  cursor: pointer;
+  outline: none;
 }
 
+.device-actions .btn:focus,
+.device-actions .btn:hover {
+  border-color: #fde047;
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.2);
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.75);
+}
+
+.empty-state {
+  color: #94a3b8;
+  font-size: 16px;
+  padding: 16px 8px;
+}
+
+/* =========================================================
+   5. BOTTOM TESTER PANEL
+   ========================================================= */
 .tester-panel {
-  flex: 0 0 auto;
-  padding: 16px 24px;
+  position: absolute;
+  left: 50px;
+  top: 724px;
+  width: 1819px;
+  height: 306px;
+}
+
+body.lang-en .tester-panel {
+  left: 82px;
+  top: 694px;
+  width: 1756px;
+  height: 332px;
+}
+
+.tester-panel .panel-header {
+  height: 64px;
+  padding: 0 24px 0 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+body.lang-en .tester-panel .panel-header {
+  height: 58px;
+}
+
+#tester-name {
+  width: 292px;
+  height: 38px;
+  border-radius: 8px;
+  background: #1b222e;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fb7185;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .tester-body {
+  position: relative;
+  width: 100%;
+  height: 240px;
+}
+
+#tester-buttons {
+  position: absolute;
+  left: 28px;
+  top: 24px;
+  width: 1364px;
+  height: 64px;
+  border-radius: 8px;
+  background: #1b222e;
   display: flex;
-  flex-direction: column;
-}
-
-.tester-buttons {
+  align-items: center;
+  padding: 0 18px;
   font-size: 17px;
-  color: #e4e4e7;
-  font-weight: 600;
-  margin-bottom: 8px;
-  min-height: 24px;
+  font-weight: 700;
+  color: #fde047;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.mapping-hint {
-  font-size: 15px;
-  color: #a1a1aa;
-  line-height: 1.45;
+body.lang-en #tester-buttons {
+  left: 26px;
+  top: 22px;
+  width: 1248px;
+  height: 82px;
+}
+
+#t-mapping {
+  /* Shortcuts are already rendered sharply in EN, PT, and ES backgrounds */
+  opacity: 0;
+  pointer-events: none;
 }
