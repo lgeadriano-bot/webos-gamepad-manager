@@ -47,6 +47,12 @@
 #ifndef KEY_DOWN
 #define KEY_DOWN 108
 #endif
+#ifndef KEY_YELLOW
+#define KEY_YELLOW 400
+#endif
+#ifndef KEY_BLUE
+#define KEY_BLUE 401
+#endif
 #ifndef KEY_CHANNELUP
 #define KEY_CHANNELUP 402
 #endif
@@ -635,6 +641,10 @@ int main(void) {
                     rcu_tap_key(rcu_fd, KEY_ENTER);
                 } else if (bcode == BTN_EAST || bcode == KEY_BACK) {
                     rcu_tap_key(rcu_fd, KEY_LG_BACK);
+                } else if (bcode == BTN_NORTH) {
+                    if (!tester) rcu_tap_key(rcu_fd, KEY_BLUE);
+                } else if (bcode == BTN_WEST) {
+                    if (!tester) rcu_tap_key(rcu_fd, KEY_YELLOW);
                 } else if (bcode == BTN_SELECT || bcode == BTN_START) {
                     if (!emustation && !tester) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
                 } else if (bcode == BTN_TL) {
