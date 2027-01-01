@@ -418,6 +418,7 @@ int main(void) {
             prev_lt = 0; prev_rt = 0;
             last_activity_ms = now_ms();
             notify_ready();
+            launch_home();
         }
 
         int64_t t = now_ms();
