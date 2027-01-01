@@ -47,6 +47,12 @@
 #ifndef KEY_DOWN
 #define KEY_DOWN 108
 #endif
+#ifndef KEY_YELLOW
+#define KEY_YELLOW 400
+#endif
+#ifndef KEY_BLUE
+#define KEY_BLUE 401
+#endif
 #ifndef KEY_CHANNELUP
 #define KEY_CHANNELUP 402
 #endif
@@ -72,6 +78,12 @@
 #endif
 #ifndef BTN_EAST
 #define BTN_EAST 0x131
+#endif
+#ifndef BTN_NORTH
+#define BTN_NORTH 0x133
+#endif
+#ifndef BTN_WEST
+#define BTN_WEST 0x134
 #endif
 #ifndef BTN_TL
 #define BTN_TL 0x136
@@ -521,6 +533,10 @@ int main(void) {
                     rcu_tap_key(rcu_fd, KEY_ENTER);
                 } else if (bcode == BTN_EAST || bcode == KEY_BACK) {
                     rcu_tap_key(rcu_fd, KEY_LG_BACK);
+                } else if (bcode == BTN_NORTH) {
+                    rcu_tap_key(rcu_fd, KEY_BLUE);
+                } else if (bcode == BTN_WEST) {
+                    rcu_tap_key(rcu_fd, KEY_YELLOW);
                 } else if (bcode == BTN_SELECT || bcode == BTN_START) {
                     if (!emustation) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
                 } else if (bcode == BTN_TL) {
