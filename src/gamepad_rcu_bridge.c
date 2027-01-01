@@ -414,8 +414,8 @@ int main(void) {
 
         int64_t t = now_ms();
         if (t - last_pause_check >= 400) {
-            paused = is_bridge_paused();
             emustation = (access("/tmp/gamepad_emustation_active", F_OK) == 0);
+            paused = is_bridge_paused() || emustation;
             last_pause_check = t;
             if (paused) {
                 last_activity_ms = t; /* Never auto-disconnect while RetroArch is running */
