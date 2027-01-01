@@ -133,6 +133,29 @@
   var rcuState = 'unknown';
   var connectedBtGamepadName = '';
   var lastKeyTesterAt = 0;
+  var lastBridgeTs = '';
+  var bridgePollBusy = false;
+
+  function setTesterModeActive(active) {
+    rootExec(active ? 'touch /tmp/gamepad_tester_active' : 'rm -f /tmp/gamepad_tester_active /tmp/gamepad_tester_state', function () {});
+  }
+
+  function pollBridgeTesterState() {
+    if (!connectedBtGamepadName || bridgePollBusy) return;
+    bridgePollBusy = true;
+    rootExec('cat /tmp/gamepad_tester_state 2>/dev/null', function (res) {
+      bridgePollBusy = false;
+      var line = (res && res.stdoutString ? res.stdoutString : '').trim();
+      if (!line) return;
+      var parts = line.split('|');
+      if (parts.length === 2 && parts[1] !== lastBridgeTs) {
+        lastBridgeTs = parts[1];
+        lastKeyTesterAt = Date.now();
+        var prefix = langCode === 'pt' ? 'Entrada detectada: ' : (langCode === 'es' ? 'Entrada detectada: ' : 'Input detected: ');
+        $('tester-buttons').textContent = prefix + '[' + parts[0] + ']';
+      }
+    });
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -542,6 +565,7 @@
   }
 
   function returnToEmuStation() {
+    setTesterModeActive(false);
     try {
       if (window.PalmServiceBridge) {
         var b = new window.PalmServiceBridge();
@@ -601,6 +625,14 @@
     loadPairedDevices();
     renderFound();
     pollGamepadTester();
+    setTesterModeActive(true);
+    setInterval(pollBridgeTesterState, 180);
+    document.addEventListener('visibilitychange', function () {
+      setTesterModeActive(!document.hidden);
+    });
+    window.addEventListener('pagehide', function () {
+      setTesterModeActive(false);
+    });
     $('btn-scan').focus();
   });
 })();

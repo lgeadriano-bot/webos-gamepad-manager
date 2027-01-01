@@ -73,6 +73,12 @@
 #ifndef BTN_EAST
 #define BTN_EAST 0x131
 #endif
+#ifndef BTN_NORTH
+#define BTN_NORTH 0x133
+#endif
+#ifndef BTN_WEST
+#define BTN_WEST 0x134
+#endif
 #ifndef BTN_TL
 #define BTN_TL 0x136
 #endif
@@ -151,6 +157,39 @@ static int64_t now_ms(void) {
     struct timeval tv;
     gettimeofday(&tv, NULL);
     return (int64_t)tv.tv_sec * 1000LL + (tv.tv_usec / 1000LL);
+}
+
+static void write_tester_event(const char *label, int64_t ts) {
+    FILE *f = fopen("/tmp/gamepad_tester_state", "w");
+    if (f) {
+        fprintf(f, "%s|%lld\n", label, (long long)ts);
+        fclose(f);
+    }
+}
+
+static const char *button_label(uint16_t bcode, uint8_t num) {
+    switch (bcode) {
+        case BTN_SOUTH: return "A";
+        case BTN_EAST: return "B";
+        case BTN_NORTH: return "X";
+        case BTN_WEST: return "Y";
+        case BTN_TL: return "LB";
+        case BTN_TR: return "RB";
+        case BTN_TL2: return "LT";
+        case BTN_TR2: return "RT";
+        case BTN_SELECT: return "Select / View";
+        case BTN_START: return "Start / Menu";
+        case BTN_MODE:
+        case KEY_HOMEPAGE: return "Guide / Home";
+        case BTN_THUMBL: return "L3 (Left Stick)";
+        case BTN_THUMBR: return "R3 (Right Stick)";
+        case KEY_BACK: return "Back";
+        default: {
+            static char buf[32];
+            snprintf(buf, sizeof(buf), "Button #%u", (unsigned)num);
+            return buf;
+        }
+    }
 }
 
 static void emit_ev(int fd, uint16_t type, uint16_t code, int32_t val) {
@@ -401,9 +440,11 @@ int main(void) {
         }
 
         int64_t t = now_ms();
+        static int tester = 0;
         if (t - last_pause_check >= 400) {
             paused = is_bridge_paused();
             emustation = (access("/tmp/gamepad_emustation_active", F_OK) == 0);
+            tester = (access("/tmp/gamepad_tester_active", F_OK) == 0);
             last_pause_check = t;
             if (paused) {
                 last_activity_ms = t; /* Never auto-disconnect while RetroArch is running */
@@ -413,8 +454,8 @@ int main(void) {
                     rcu_key_state(rcu_fd, held_key, 0);
                     held_key = 0;
                 }
-            } else if (emustation) {
-                last_activity_ms = t; /* Never auto-disconnect while EmuStation is active */
+            } else if (emustation || tester) {
+                last_activity_ms = t; /* Never auto-disconnect while EmuStation or Tester is active */
             } else if (!held_key && bound_mac[0] != '\0' && (t - last_activity_ms >= IDLE_DISCONNECT_MS)) {
                 disconnect_gamepad_bt(bound_mac);
                 close(js_fd);
@@ -470,6 +511,32 @@ int main(void) {
 
             if (ev.type == JS_EVENT_AXIS && ev.number < 64) {
                 uint8_t code = axmap[ev.number];
+                if (tester) {
+                    char abuf[64];
+                    if (code == ABS_HAT0X && ev.value != 0) {
+                        write_tester_event(ev.value < 0 ? "D-Pad Left" : "D-Pad Right", t);
+                    } else if (code == ABS_HAT0Y && ev.value != 0) {
+                        write_tester_event(ev.value < 0 ? "D-Pad Up" : "D-Pad Down", t);
+                    } else if (code == ABS_X && (ev.value < -12000 || ev.value > 12000)) {
+                        snprintf(abuf, sizeof(abuf), "Left Stick %s (%d%%)", ev.value < 0 ? "Left" : "Right", (int)(ev.value * 100 / 32767));
+                        write_tester_event(abuf, t);
+                    } else if (code == ABS_Y && (ev.value < -12000 || ev.value > 12000)) {
+                        snprintf(abuf, sizeof(abuf), "Left Stick %s (%d%%)", ev.value < 0 ? "Up" : "Down", (int)(ev.value * 100 / 32767));
+                        write_tester_event(abuf, t);
+                    } else if ((code == ABS_Z || code == ABS_RX) && (ev.value < -12000 || ev.value > 12000)) {
+                        snprintf(abuf, sizeof(abuf), "Right Stick %s (%d%%)", ev.value < 0 ? "Left" : "Right", (int)(ev.value * 100 / 32767));
+                        write_tester_event(abuf, t);
+                    } else if ((code == ABS_RZ || code == ABS_RY) && (ev.value < -12000 || ev.value > 12000)) {
+                        snprintf(abuf, sizeof(abuf), "Right Stick %s (%d%%)", ev.value < 0 ? "Up" : "Down", (int)(ev.value * 100 / 32767));
+                        write_tester_event(abuf, t);
+                    } else if (code == ABS_BRAKE && ev.value > 4000) {
+                        snprintf(abuf, sizeof(abuf), "LT Trigger (%d%%)", (int)((ev.value + 32767) * 100 / 65534));
+                        write_tester_event(abuf, t);
+                    } else if (code == ABS_GAS && ev.value > 4000) {
+                        snprintf(abuf, sizeof(abuf), "RT Trigger (%d%%)", (int)((ev.value + 32767) * 100 / 65534));
+                        write_tester_event(abuf, t);
+                    }
+                }
                 if (code == ABS_HAT0X) {
                     uint16_t k = (ev.value < -10000) ? KEY_LEFT : (ev.value > 10000 ? KEY_RIGHT : 0);
                     if (held_key && held_key != k) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
@@ -505,38 +572,43 @@ int main(void) {
                         }
                     }
                 } else if (code == ABS_BRAKE) {
-                    if (!emustation) {
+                    if (!emustation && !tester) {
                         if (ev.value > 8000 && !prev_lt) { prev_lt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELDOWN); }
                         else if (ev.value < -8000) { prev_lt = 0; }
                     }
                 } else if (code == ABS_GAS) {
-                    if (!emustation) {
+                    if (!emustation && !tester) {
                         if (ev.value > 8000 && !prev_rt) { prev_rt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELUP); }
                         else if (ev.value < -8000) { prev_rt = 0; }
                     }
                 }
             } else if (ev.type == JS_EVENT_BUTTON && ev.value == 1) {
                 uint16_t bcode = btnmap[ev.number];
+                if (tester) {
+                    write_tester_event(button_label(bcode, ev.number), t);
+                }
                 if (bcode == BTN_SOUTH) {
                     rcu_tap_key(rcu_fd, KEY_ENTER);
                 } else if (bcode == BTN_EAST || bcode == KEY_BACK) {
                     rcu_tap_key(rcu_fd, KEY_LG_BACK);
                 } else if (bcode == BTN_SELECT || bcode == BTN_START) {
-                    if (!emustation) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
+                    if (!emustation && !tester) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
                 } else if (bcode == BTN_TL) {
-                    if (emustation) rcu_tap_key(rcu_fd, KEY_PAGEUP);
+                    if (tester) { /* test only, no TV volume */ }
+                    else if (emustation) rcu_tap_key(rcu_fd, KEY_PAGEUP);
                     else run_luna("luna://com.webos.audio/volumeDown", "{}");
                 } else if (bcode == BTN_TR) {
-                    if (emustation) rcu_tap_key(rcu_fd, KEY_PAGEDOWN);
+                    if (tester) { /* test only, no TV volume */ }
+                    else if (emustation) rcu_tap_key(rcu_fd, KEY_PAGEDOWN);
                     else run_luna("luna://com.webos.audio/volumeUp", "{}");
                 } else if (bcode == BTN_TL2) {
-                    if (!emustation) rcu_tap_key(rcu_fd, KEY_CHANNELDOWN);
+                    if (!emustation && !tester) rcu_tap_key(rcu_fd, KEY_CHANNELDOWN);
                 } else if (bcode == BTN_TR2) {
-                    if (!emustation) rcu_tap_key(rcu_fd, KEY_CHANNELUP);
+                    if (!emustation && !tester) rcu_tap_key(rcu_fd, KEY_CHANNELUP);
                 } else if (bcode == BTN_THUMBL) {
-                    if (!emustation) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.retroarch.webos\"}");
+                    if (!emustation && !tester) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.retroarch.webos\"}");
                 } else if (bcode == BTN_MODE || bcode == KEY_HOMEPAGE) {
-                    if (!emustation) {
+                    if (!emustation && !tester) {
                         guide_down_ms = t;
                         guide_power_sent = 0;
                     }
@@ -544,7 +616,7 @@ int main(void) {
             } else if (ev.type == JS_EVENT_BUTTON && ev.value == 0) {
                 uint16_t bcode = btnmap[ev.number];
                 if (bcode == BTN_MODE || bcode == KEY_HOMEPAGE) {
-                    if (!emustation && guide_down_ms > 0 && !guide_power_sent) {
+                    if (!emustation && !tester && guide_down_ms > 0 && !guide_power_sent) {
                         launch_home();
                     }
                     guide_down_ms = 0;
