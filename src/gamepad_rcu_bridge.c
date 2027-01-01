@@ -64,6 +64,7 @@
 #define JS_EVENT_AXIS   0x02
 #define JS_EVENT_INIT   0x80
 
+#define JSIOCGNAME(len) _IOC(_IOC_READ, 'j', 0x13, len)
 #define JSIOCGAXMAP  _IOR('j', 0x32, uint8_t[64])
 #define JSIOCGBTNMAP _IOR('j', 0x34, uint16_t[512])
 
@@ -167,7 +168,40 @@ static void write_tester_event(const char *label, int64_t ts) {
     }
 }
 
-static const char *button_label(uint16_t bcode, uint8_t num) {
+static int is_sony = 0;
+
+static int detect_sony_profile(int js_fd) {
+    char name[128];
+    memset(name, 0, sizeof(name));
+    if (ioctl(js_fd, JSIOCGNAME(sizeof(name) - 1), name) < 0) return 0;
+    return (strstr(name, "Wireless Controller") != NULL ||
+            strstr(name, "DualSense") != NULL ||
+            strstr(name, "Sony") != NULL ||
+            strstr(name, "PLAYSTATION") != NULL ||
+            strstr(name, "DualShock") != NULL) ? 1 : 0;
+}
+
+static const char *button_label(uint16_t bcode, uint8_t num, int is_sony) {
+    if (is_sony) {
+        switch (bcode) {
+            case BTN_SOUTH: return "Cross (X)";
+            case BTN_EAST: return "Circle (O)";
+            case BTN_NORTH: return "Triangle";
+            case BTN_WEST: return "Square";
+            case BTN_TL: return "L1";
+            case BTN_TR: return "R1";
+            case BTN_TL2: return "L2";
+            case BTN_TR2: return "R2";
+            case BTN_SELECT: return "Share / Create";
+            case BTN_START: return "Options";
+            case BTN_MODE:
+            case KEY_HOMEPAGE: return "PS Button";
+            case BTN_THUMBL: return "L3 (Left Stick)";
+            case BTN_THUMBR: return "R3 (Right Stick)";
+            case KEY_BACK: return "Back";
+            default: break;
+        }
+    }
     switch (bcode) {
         case BTN_SOUTH: return "A";
         case BTN_EAST: return "B";
@@ -433,6 +467,7 @@ int main(void) {
             memset(btnmap, 0, sizeof(btnmap));
             ioctl(js_fd, JSIOCGAXMAP, axmap);
             ioctl(js_fd, JSIOCGBTNMAP, btnmap);
+            is_sony = detect_sony_profile(js_fd);
             prev_sx = 0; prev_sy = 0;
             prev_lt = 0; prev_rt = 0;
             last_activity_ms = now_ms();
@@ -523,10 +558,16 @@ int main(void) {
                     } else if (code == ABS_Y && (ev.value < -12000 || ev.value > 12000)) {
                         snprintf(abuf, sizeof(abuf), "Left Stick %s (%d%%)", ev.value < 0 ? "Up" : "Down", (int)(ev.value * 100 / 32767));
                         write_tester_event(abuf, t);
-                    } else if ((code == ABS_Z || code == ABS_RX) && (ev.value < -12000 || ev.value > 12000)) {
+                    } else if (is_sony && code == ABS_RX && ev.value > 4000) {
+                        snprintf(abuf, sizeof(abuf), "L2 Trigger (%d%%)", (int)((ev.value + 32767) * 100 / 65534));
+                        write_tester_event(abuf, t);
+                    } else if (is_sony && code == ABS_RY && ev.value > 4000) {
+                        snprintf(abuf, sizeof(abuf), "R2 Trigger (%d%%)", (int)((ev.value + 32767) * 100 / 65534));
+                        write_tester_event(abuf, t);
+                    } else if ((code == ABS_Z || (!is_sony && code == ABS_RX)) && (ev.value < -12000 || ev.value > 12000)) {
                         snprintf(abuf, sizeof(abuf), "Right Stick %s (%d%%)", ev.value < 0 ? "Left" : "Right", (int)(ev.value * 100 / 32767));
                         write_tester_event(abuf, t);
-                    } else if ((code == ABS_RZ || code == ABS_RY) && (ev.value < -12000 || ev.value > 12000)) {
+                    } else if ((code == ABS_RZ || (!is_sony && code == ABS_RY)) && (ev.value < -12000 || ev.value > 12000)) {
                         snprintf(abuf, sizeof(abuf), "Right Stick %s (%d%%)", ev.value < 0 ? "Up" : "Down", (int)(ev.value * 100 / 32767));
                         write_tester_event(abuf, t);
                     } else if (code == ABS_BRAKE && ev.value > 4000) {
@@ -571,12 +612,12 @@ int main(void) {
                             rcu_key_state(rcu_fd, k, 1); held_key = k; held_next_rep = t + 200;
                         }
                     }
-                } else if (code == ABS_BRAKE) {
+                } else if (code == ABS_BRAKE || (is_sony && code == ABS_RX)) {
                     if (!emustation && !tester) {
                         if (ev.value > 8000 && !prev_lt) { prev_lt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELDOWN); }
                         else if (ev.value < -8000) { prev_lt = 0; }
                     }
-                } else if (code == ABS_GAS) {
+                } else if (code == ABS_GAS || (is_sony && code == ABS_RY)) {
                     if (!emustation && !tester) {
                         if (ev.value > 8000 && !prev_rt) { prev_rt = 1; rcu_tap_key(rcu_fd, KEY_CHANNELUP); }
                         else if (ev.value < -8000) { prev_rt = 0; }
@@ -585,7 +626,7 @@ int main(void) {
             } else if (ev.type == JS_EVENT_BUTTON && ev.value == 1) {
                 uint16_t bcode = btnmap[ev.number];
                 if (tester) {
-                    write_tester_event(button_label(bcode, ev.number), t);
+                    write_tester_event(button_label(bcode, ev.number, is_sony), t);
                 }
                 if (bcode == BTN_SOUTH) {
                     rcu_tap_key(rcu_fd, KEY_ENTER);
