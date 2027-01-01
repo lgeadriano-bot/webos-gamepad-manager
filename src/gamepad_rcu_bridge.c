@@ -414,8 +414,8 @@ int main(void) {
 
         int64_t t = now_ms();
         if (t - last_pause_check >= 400) {
+            paused = is_bridge_paused();
             emustation = (access("/tmp/gamepad_emustation_active", F_OK) == 0);
-            paused = is_bridge_paused() || emustation;
             last_pause_check = t;
             if (paused) {
                 last_activity_ms = t; /* Never auto-disconnect while RetroArch is running */
@@ -534,9 +534,9 @@ int main(void) {
                 } else if (bcode == BTN_EAST || bcode == KEY_BACK) {
                     rcu_tap_key(rcu_fd, KEY_LG_BACK);
                 } else if (bcode == BTN_NORTH) {
-                    rcu_tap_key(rcu_fd, KEY_BLUE);
+                    if (!emustation) rcu_tap_key(rcu_fd, KEY_BLUE);
                 } else if (bcode == BTN_WEST) {
-                    rcu_tap_key(rcu_fd, KEY_YELLOW);
+                    if (!emustation) rcu_tap_key(rcu_fd, KEY_YELLOW);
                 } else if (bcode == BTN_SELECT || bcode == BTN_START) {
                     if (!emustation) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
                 } else if (bcode == BTN_TL) {
