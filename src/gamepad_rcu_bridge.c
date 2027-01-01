@@ -26,6 +26,9 @@
 #include <sys/time.h>
 #include <unistd.h>
 
+#ifndef KEY_ESC
+#define KEY_ESC 1
+#endif
 #ifndef KEY_ENTER
 #define KEY_ENTER 28
 #endif
@@ -538,7 +541,8 @@ int main(void) {
                 } else if (bcode == BTN_WEST) {
                     if (!emustation) rcu_tap_key(rcu_fd, KEY_YELLOW);
                 } else if (bcode == BTN_SELECT || bcode == BTN_START) {
-                    if (!emustation) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
+                    if (emustation) rcu_tap_key(rcu_fd, KEY_ESC);
+                    else run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.palm.app.settings\"}");
                 } else if (bcode == BTN_TL) {
                     if (emustation) rcu_tap_key(rcu_fd, KEY_PAGEUP);
                     else run_luna("luna://com.webos.audio/volumeDown", "{}");
