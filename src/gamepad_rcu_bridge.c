@@ -350,7 +350,9 @@ static void reconnect_gamepad_bt(const char *bt2_mac) {
 }
 
 static void launch_home(void) {
-    if (access("/media/developer/apps/usr/palm/applications/org.webos.smartlauncher/appinfo.json", F_OK) == 0) {
+    if (access("/media/developer/apps/usr/palm/applications/org.webos.emustation/appinfo.json", F_OK) == 0) {
+        run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"org.webos.emustation\"}");
+    } else if (access("/media/developer/apps/usr/palm/applications/org.webos.smartlauncher/appinfo.json", F_OK) == 0) {
         run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"org.webos.smartlauncher\"}");
     } else {
         run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.webos.app.home\"}");
