@@ -553,15 +553,13 @@ int main(void) {
                 } else if (bcode == BTN_THUMBL) {
                     if (!emustation) run_luna("luna://com.webos.applicationManager/launch", "{\"id\":\"com.retroarch.webos\"}");
                 } else if (bcode == BTN_MODE || bcode == KEY_HOMEPAGE) {
-                    if (!emustation) {
-                        guide_down_ms = t;
-                        guide_power_sent = 0;
-                    }
+                    guide_down_ms = t;
+                    guide_power_sent = 0;
                 }
             } else if (ev.type == JS_EVENT_BUTTON && ev.value == 0) {
                 uint16_t bcode = btnmap[ev.number];
                 if (bcode == BTN_MODE || bcode == KEY_HOMEPAGE) {
-                    if (!emustation && guide_down_ms > 0 && !guide_power_sent) {
+                    if (guide_down_ms > 0 && !guide_power_sent) {
                         launch_home();
                     }
                     guide_down_ms = 0;
