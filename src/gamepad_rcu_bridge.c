@@ -377,8 +377,10 @@ int main(void) {
     memset(btnmap, 0, sizeof(btnmap));
     int prev_sx = 0, prev_sy = 0;
     int prev_lt = 0, prev_rt = 0;
-    uint16_t held_key = 0;
-    int64_t held_next_rep = 0;
+    uint16_t held_x = 0;
+    uint16_t held_y = 0;
+    int64_t held_x_rep = 0;
+    int64_t held_y_rep = 0;
     int64_t last_pause_check = 0;
     int64_t last_activity_ms = now_ms();
     int64_t next_reconnect_ms = 0;
@@ -393,7 +395,8 @@ int main(void) {
         if (js_fd < 0) {
             js_fd = find_gamepad_js(rcu_path, bound_path, sizeof(bound_path), bound_mac, sizeof(bound_mac));
             if (js_fd < 0) {
-                held_key = 0;
+                held_x = 0;
+                held_y = 0;
                 guide_down_ms = 0;
                 guide_power_sent = 0;
                 int64_t now = now_ms();
@@ -424,13 +427,11 @@ int main(void) {
                 last_activity_ms = t; /* Never auto-disconnect while RetroArch is running */
                 guide_down_ms = 0;
                 guide_power_sent = 0;
-                if (held_key) {
-                    rcu_key_state(rcu_fd, held_key, 0);
-                    held_key = 0;
-                }
+                if (held_x) { rcu_key_state(rcu_fd, held_x, 0); held_x = 0; }
+                if (held_y) { rcu_key_state(rcu_fd, held_y, 0); held_y = 0; }
             } else if (emustation) {
                 last_activity_ms = t; /* Never auto-disconnect while EmuStation is active */
-            } else if (!held_key && bound_mac[0] != '\0' && (t - last_activity_ms >= IDLE_DISCONNECT_MS)) {
+            } else if (!held_x && !held_y && bound_mac[0] != '\0' && (t - last_activity_ms >= IDLE_DISCONNECT_MS)) {
                 disconnect_gamepad_bt(bound_mac);
                 close(js_fd);
                 js_fd = -1;
@@ -445,15 +446,20 @@ int main(void) {
         int pr = poll(&pfd, 1, 20);
         if (pr < 0) {
             if (errno == EINTR) continue;
-            if (held_key) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
+            if (held_x) { rcu_key_state(rcu_fd, held_x, 0); held_x = 0; }
+            if (held_y) { rcu_key_state(rcu_fd, held_y, 0); held_y = 0; }
             close(js_fd); js_fd = -1;
             continue;
         }
 
         t = now_ms();
-        if (!paused && held_key && t >= held_next_rep) {
-            rcu_key_state(rcu_fd, held_key, 2);
-            held_next_rep = t + 45;
+        if (!paused && held_x && t >= held_x_rep) {
+            rcu_key_state(rcu_fd, held_x, 2);
+            held_x_rep = t + 45;
+        }
+        if (!paused && held_y && t >= held_y_rep) {
+            rcu_key_state(rcu_fd, held_y, 2);
+            held_y_rep = t + 45;
         }
         if (!paused && guide_down_ms > 0 && !guide_power_sent && (t - guide_down_ms >= GUIDE_POWER_HOLD_MS)) {
             guide_power_sent = 1;
@@ -463,7 +469,8 @@ int main(void) {
         if (pr == 0) continue;
 
         if (pfd.revents & (POLLERR | POLLHUP | POLLNVAL)) {
-            if (held_key) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
+            if (held_x) { rcu_key_state(rcu_fd, held_x, 0); held_x = 0; }
+            if (held_y) { rcu_key_state(rcu_fd, held_y, 0); held_y = 0; }
             close(js_fd); js_fd = -1;
             continue;
         }
@@ -487,37 +494,27 @@ int main(void) {
                 uint8_t code = axmap[ev.number];
                 if (code == ABS_HAT0X) {
                     uint16_t k = (ev.value < -10000) ? KEY_LEFT : (ev.value > 10000 ? KEY_RIGHT : 0);
-                    if (held_key && held_key != k) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
-                    if (k && held_key != k) { rcu_key_state(rcu_fd, k, 1); held_key = k; held_next_rep = t + 200; }
+                    if (held_x && held_x != k) { rcu_key_state(rcu_fd, held_x, 0); held_x = 0; }
+                    if (k && held_x != k) { rcu_key_state(rcu_fd, k, 1); held_x = k; held_x_rep = t + 200; }
                 } else if (code == ABS_HAT0Y) {
                     uint16_t k = (ev.value < -10000) ? KEY_UP : (ev.value > 10000 ? KEY_DOWN : 0);
-                    if (held_key && held_key != k) { rcu_key_state(rcu_fd, held_key, 0); held_key = 0; }
-                    if (k && held_key != k) { rcu_key_state(rcu_fd, k, 1); held_key = k; held_next_rep = t + 200; }
+                    if (held_y && held_y != k) { rcu_key_state(rcu_fd, held_y, 0); held_y = 0; }
+                    if (k && held_y != k) { rcu_key_state(rcu_fd, k, 1); held_y = k; held_y_rep = t + 200; }
                 } else if (code == ABS_X) {
                     int dir = (ev.value < -16000) ? -1 : ((ev.value > 16000) ? 1 : 0);
                     if (dir != prev_sx) {
                         prev_sx = dir;
                         uint16_t k = (dir < 0) ? KEY_LEFT : (dir > 0 ? KEY_RIGHT : 0);
-                        if (held_key && held_key != k && (held_key == KEY_LEFT || held_key == KEY_RIGHT)) {
-                            rcu_key_state(rcu_fd, held_key, 0); held_key = 0;
-                        }
-                        if (k) {
-                            if (held_key && held_key != k) rcu_key_state(rcu_fd, held_key, 0);
-                            rcu_key_state(rcu_fd, k, 1); held_key = k; held_next_rep = t + 200;
-                        }
+                        if (held_x && held_x != k) { rcu_key_state(rcu_fd, held_x, 0); held_x = 0; }
+                        if (k) { rcu_key_state(rcu_fd, k, 1); held_x = k; held_x_rep = t + 200; }
                     }
                 } else if (code == ABS_Y) {
                     int dir = (ev.value < -16000) ? -1 : ((ev.value > 16000) ? 1 : 0);
                     if (dir != prev_sy) {
                         prev_sy = dir;
                         uint16_t k = (dir < 0) ? KEY_UP : (dir > 0 ? KEY_DOWN : 0);
-                        if (held_key && held_key != k && (held_key == KEY_UP || held_key == KEY_DOWN)) {
-                            rcu_key_state(rcu_fd, held_key, 0); held_key = 0;
-                        }
-                        if (k) {
-                            if (held_key && held_key != k) rcu_key_state(rcu_fd, held_key, 0);
-                            rcu_key_state(rcu_fd, k, 1); held_key = k; held_next_rep = t + 200;
-                        }
+                        if (held_y && held_y != k) { rcu_key_state(rcu_fd, held_y, 0); held_y = 0; }
+                        if (k) { rcu_key_state(rcu_fd, k, 1); held_y = k; held_y_rep = t + 200; }
                     }
                 } else if (code == ABS_BRAKE) {
                     if (!emustation) {
