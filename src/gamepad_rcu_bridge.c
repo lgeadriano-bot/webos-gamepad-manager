@@ -174,7 +174,10 @@ static int detect_sony_profile(int js_fd) {
     char name[128];
     memset(name, 0, sizeof(name));
     if (ioctl(js_fd, JSIOCGNAME(sizeof(name) - 1), name) < 0) return 0;
-    return (strstr(name, "Wireless Controller") != NULL ||
+    if (strstr(name, "Xbox") != NULL || strstr(name, "XBOX") != NULL || strstr(name, "Microsoft") != NULL) {
+        return 0;
+    }
+    return (strcmp(name, "Wireless Controller") == 0 ||
             strstr(name, "DualSense") != NULL ||
             strstr(name, "Sony") != NULL ||
             strstr(name, "PLAYSTATION") != NULL ||
