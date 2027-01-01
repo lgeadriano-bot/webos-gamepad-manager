@@ -131,6 +131,8 @@
   var scanTimer = null;
   var foundMap = {};
   var rcuState = 'unknown';
+  var connectedBtGamepadName = '';
+  var lastKeyTesterAt = 0;
 
   function $(id) {
     return document.getElementById(id);
@@ -332,6 +334,14 @@
 
   function renderPaired(devices) {
     devices = (devices || []).filter(function (d) { return !isMagicRemote(d); });
+    connectedBtGamepadName = '';
+    for (var c = 0; c < devices.length; c++) {
+      var cd = devices[c];
+      if (cd.connected || (cd.connectedProfiles && cd.connectedProfiles.length > 0)) {
+        connectedBtGamepadName = cd.name || cd.address || 'Gamepad';
+        break;
+      }
+    }
     var container = $('paired-list');
     container.innerHTML = '';
     $('paired-count').textContent = String(devices.length);
@@ -499,6 +509,7 @@
       }
       if (active) {
         $('tester-name').textContent = active.id;
+        $('tester-name').style.color = '#4ade80';
         var pressed = [];
         for (var b = 0; b < active.buttons.length; b++) {
           if (active.buttons[b] && active.buttons[b].pressed) {
@@ -513,11 +524,18 @@
         }
         if (pressed.length || axes.length) {
           $('tester-buttons').textContent = 'Buttons: ' + (pressed.join(', ') || '-') + '   |   Axes: ' + (axes.join(', ') || '-');
-        } else {
+        } else if (Date.now() - lastKeyTesterAt > 1500) {
+          $('tester-buttons').textContent = STR.testerIdle;
+        }
+      } else if (connectedBtGamepadName) {
+        $('tester-name').textContent = connectedBtGamepadName;
+        $('tester-name').style.color = '#4ade80';
+        if (Date.now() - lastKeyTesterAt > 1500) {
           $('tester-buttons').textContent = STR.testerIdle;
         }
       } else {
         $('tester-name').textContent = STR.testerNone;
+        $('tester-name').style.color = '#fb7185';
       }
     }
     window.requestAnimationFrame(pollGamepadTester);
@@ -541,6 +559,11 @@
 
   function setupKeyboardNav() {
     document.addEventListener('keydown', function (e) {
+      if (connectedBtGamepadName) {
+        lastKeyTesterAt = Date.now();
+        var keyLabel = e.key && e.key !== 'Unidentified' ? e.key : ('KeyCode ' + e.keyCode);
+        $('tester-buttons').textContent = (langCode === 'pt' ? 'Entrada recebida: ' : (langCode === 'es' ? 'Entrada recibida: ' : 'Input received: ')) + '[' + keyLabel + '] (code ' + e.keyCode + ')';
+      }
       if (e.keyCode === 461 || e.keyCode === 27 || e.keyCode === 8) {
         e.preventDefault();
         returnToEmuStation();
