@@ -353,12 +353,13 @@ static void disconnect_gamepad_bt(const char *mac) {
             snprintf(payload, sizeof(payload), "{\"address\":\"%s\",\"blocked\":true}", mac_norm);
             run_luna("luna://com.webos.service.bluetooth2/device/setState", payload);
 
-            /* Wait 20s for controller to power off, then unblock so user can turn it back on anytime */
+            /* Wait 20s for controller to power off, then unblock and allow autoconnect again */
             sleep(20);
             snprintf(payload, sizeof(payload), "{\"address\":\"%s\",\"blocked\":false}", mac_rev);
             run_luna("luna://com.webos.service.bluetooth2/device/setState", payload);
             snprintf(payload, sizeof(payload), "{\"address\":\"%s\",\"blocked\":false}", mac_norm);
             run_luna("luna://com.webos.service.bluetooth2/device/setState", payload);
+            unlink("/tmp/gamepad_idle_disconnected");
         }
     }
 }
