@@ -103,6 +103,20 @@ body.lang-en {
   transition: box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
+body.lang-en .btn-scan {
+  left: 80px;
+  top: 216px;
+  width: 490px;
+  height: 86px;
+}
+
+body.lang-es .btn-scan {
+  left: 72px;
+  top: 230px;
+  width: 560px;
+  height: 88px;
+}
+
 .btn-scan.scanning {
   background: rgba(185, 28, 28, 0.88);
 }
