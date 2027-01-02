@@ -307,9 +307,8 @@
       function onPairedSuccess() {
         if (done) return;
         done = true;
-        setTimeout(function () {
-          connectHid(address, name);
-        }, 1200);
+        loadPairedDevices();
+        showRebootPopupAndReboot();
       }
       lunaCall('luna://com.webos.service.bluetooth2/adapter/pair', { address: address, subscribe: true }, function (res, bridge) {
         if (res && (res.request === 'endPairing' || res.paired === true || res.state === 'paired')) {
