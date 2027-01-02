@@ -445,14 +445,6 @@ int main(void) {
                 guide_power_sent = 0;
                 if (held_x) { rcu_key_state(rcu_fd, held_x, 0); held_x = 0; }
                 if (held_y) { rcu_key_state(rcu_fd, held_y, 0); held_y = 0; }
-            } else if (!held_x && !held_y && bound_mac[0] != '\0' && (t - last_activity_ms >= IDLE_DISCONNECT_MS)) {
-                disconnect_gamepad_bt(bound_mac);
-                close(js_fd);
-                js_fd = -1;
-                bound_mac[0] = '\0';
-                next_reconnect_ms = now_ms() + 45000LL; /* Wait 45s so Xbox controller powers off cleanly before listening again */
-                sleep(8);
-                continue;
             }
         }
 
