@@ -370,15 +370,19 @@
       'position:fixed;top:0;left:0;width:1920px;height:1080px;background:rgba(4,6,12,0.88);' +
       'display:flex;align-items:center;justify-content:center;z-index:99999;';
 
+    var popupImg = 'reboot_popup_' + langCode + '.jpg?v=6';
+    var pillTopMap = { pt: '72.5%', en: '71.8%', es: '72.6%' };
+    var pillTop = pillTopMap[langCode] || '72.3%';
+
     var box = document.createElement('div');
     box.style.cssText =
       'position:relative;width:1360px;height:765px;border-radius:22px;overflow:hidden;' +
-      'background:#0d1018 url("reboot_popup.jpg") center/cover no-repeat;' +
+      'background:#0d1018 url("' + popupImg + '") center/100% 100% no-repeat;' +
       'border:3px solid #f59e0b;box-shadow:0 0 55px rgba(245,158,11,0.45),0 0 28px rgba(200,16,46,0.55);';
 
     var countEl = document.createElement('div');
     countEl.style.cssText =
-      'position:absolute;left:50%;top:72.6%;transform:translate(-50%,-50%);' +
+      'position:absolute;left:50%;top:' + pillTop + ';transform:translate(-50%,-50%);' +
       'font-size:32px;font-weight:900;color:#fbbf24;letter-spacing:1px;' +
       'text-shadow:0 0 18px rgba(245,158,11,0.75),0 2px 6px rgba(0,0,0,0.95);' +
       'white-space:nowrap;';
