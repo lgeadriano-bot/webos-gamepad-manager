@@ -289,3 +289,92 @@ body.lang-es .btn-scan {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* =========================================================
+   5. PER-LANGUAGE EXACT ALIGNMENT OVERRIDES (EN & ES)
+   ========================================================= */
+body.lang-en .pill {
+  top: 78px;
+  height: 64px;
+}
+body.lang-en #bt-status-pill {
+  left: 1400px;
+  width: 208px;
+}
+body.lang-en #rcu-status-pill {
+  left: 1633px;
+  width: 208px;
+}
+body.lang-en .status-banner {
+  left: 610px;
+  top: 217px;
+  width: 1228px;
+  height: 84px;
+}
+body.lang-en .paired-count {
+  left: 1756px;
+  top: 358px;
+  width: 52px;
+  height: 42px;
+}
+body.lang-en .paired-list {
+  left: 100px;
+  top: 416px;
+  width: 1720px;
+  height: 236px;
+}
+body.lang-en .tester-badge {
+  left: 1704px;
+  top: 716px;
+  width: 108px;
+  height: 44px;
+}
+body.lang-en .tester-buttons {
+  left: 112px;
+  top: 806px;
+  width: 1248px;
+  height: 70px;
+}
+
+body.lang-es .pill {
+  top: 80px;
+  height: 60px;
+}
+body.lang-es #bt-status-pill {
+  left: 1432px;
+  width: 192px;
+}
+body.lang-es #rcu-status-pill {
+  left: 1645px;
+  width: 202px;
+}
+body.lang-es .status-banner {
+  left: 672px;
+  top: 231px;
+  width: 1176px;
+  height: 86px;
+}
+body.lang-es .paired-count {
+  left: 1762px;
+  top: 372px;
+  width: 52px;
+  height: 42px;
+}
+body.lang-es .paired-list {
+  left: 96px;
+  top: 430px;
+  width: 1728px;
+  height: 236px;
+}
+body.lang-es .tester-badge {
+  left: 1712px;
+  top: 734px;
+  width: 104px;
+  height: 44px;
+}
+body.lang-es .tester-buttons {
+  left: 106px;
+  top: 818px;
+  width: 1258px;
+  height: 68px;
+}
