@@ -459,8 +459,7 @@ int main(void) {
                 close(js_fd);
                 js_fd = -1;
                 bound_mac[0] = '\0';
-                next_reconnect_ms = now_ms() + 45000LL;
-                sleep(8);
+                next_reconnect_ms = now_ms() + 2000LL;
                 continue;
             }
         }
