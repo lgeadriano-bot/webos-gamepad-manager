@@ -378,8 +378,8 @@
 
     var countEl = document.createElement('div');
     countEl.style.cssText =
-      'position:absolute;left:50%;bottom:11.5%;transform:translateX(-50%);' +
-      'font-size:34px;font-weight:900;color:#fbbf24;letter-spacing:1px;' +
+      'position:absolute;left:50%;top:72.6%;transform:translate(-50%,-50%);' +
+      'font-size:32px;font-weight:900;color:#fbbf24;letter-spacing:1px;' +
       'text-shadow:0 0 18px rgba(245,158,11,0.75),0 2px 6px rgba(0,0,0,0.95);' +
       'white-space:nowrap;';
 
