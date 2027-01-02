@@ -268,15 +268,33 @@
       'mkdir -p /var/lib/webosbrew/init.d && ' +
       'cat << "EOF" > /var/lib/webosbrew/init.d/03-gamepad-autoconnect\n' +
       '#!/bin/sh\n' +
+      'PIDFILE=/tmp/gamepad_autoconnect.pid\n' +
+      'if [ -f "$PIDFILE" ]; then\n' +
+      '  OLD=$(cat "$PIDFILE" 2>/dev/null)\n' +
+      '  [ -n "$OLD" ] && kill "$OLD" 2>/dev/null\n' +
+      'fi\n' +
       '(\n' +
-      '  sleep 10\n' +
+      '  echo $$ > "$PIDFILE"\n' +
+      '  sleep 2\n' +
       '  while true; do\n' +
+      '    if grep -qiE "xbox|gamepad|controller|8bitdo|dualsense|dualshock|pro controller" /sys/class/input/js*/device/name 2>/dev/null; then\n' +
+      '      sleep 10\n' +
+      '      continue\n' +
+      '    fi\n' +
+      '    ADAPTER=$(luna-send -n 1 luna://com.webos.service.bluetooth2/adapter/getStatus "{}" 2>/dev/null)\n' +
+      '    if echo "$ADAPTER" | grep -qE \'"discovering":true|"pairing":true\'; then\n' +
+      '      sleep 5\n' +
+      '      continue\n' +
+      '    fi\n' +
       '    DEVS=$(luna-send -n 1 luna://com.webos.service.bluetooth2/device/getStatus "{}" 2>/dev/null)\n' +
-      '    ADDRS=$(echo "$DEVS" | tr "{" "\\n" | grep "\\"paired\\":true" | grep -v "LGE MR" | grep -v "\\"connected\\":true" | sed -n "s/.*\\"address\\":\\"\\([^\\"]*\\)\\".*/\\1/p")\n' +
+      '    ADDRS=$(echo "$DEVS" | tr "{" "\\n" | grep \'"paired":true\' | grep -iE "xbox|gamepad|controller|8bitdo|dualsense|dualshock|pro controller" | grep -v \'"connectedProfiles":\\["\' | sed -n \'s/.*"address":"\\([^"]*\\)".*/\\1/p\')\n' +
       '    for A in $ADDRS; do\n' +
-      '      luna-send -n 1 luna://com.webos.service.bluetooth2/hid/connect "{\\"address\\":\\"$A\\"}" >/dev/null 2>&1\n' +
+      '      luna-send -n 1 luna://com.webos.service.bluetooth2/hid/connect "{\\"address\\":\\"$A\\"}" >/dev/null 2>&1 &\n' +
+      '      LPID=$!\n' +
+      '      sleep 4\n' +
+      '      kill "$LPID" 2>/dev/null\n' +
       '    done\n' +
-      '    sleep 8\n' +
+      '    sleep 5\n' +
       '  done\n' +
       ') >/tmp/gamepad_autoconnect.log 2>&1 &\n' +
       'EOF\n' +
@@ -317,19 +335,36 @@
     }, false);
   }
 
+  function isGamepadDevice(dev) {
+    var name = (dev && dev.name ? dev.name : '').toLowerCase();
+    return /xbox|gamepad|controller|8bitdo|dualsense|dualshock|pro controller|joy-con|ipega|gamesir|logitech|stadia|luna|steelseries|razer|hori|powera|flydigi|wireless controller/.test(name);
+  }
+
   function pairAndConnect(address, name) {
     setStatus(STR.pairingMsg + (name || address) + '...');
-    lunaCall('luna://com.webos.service.bluetooth2/adapter/pair', { address: address, subscribe: true }, function (res, bridge) {
-      if (res && (res.paired === true || (res.returnValue && res.state === 'paired'))) {
-        try { bridge.cancel(); } catch (e) {}
+    lunaCall('luna://com.webos.service.bluetooth2/adapter/cancelDiscovery', {}, function () {
+      var hidCalled = false;
+      function doConnect() {
+        if (hidCalled) return;
+        hidCalled = true;
         setTimeout(function () {
           connectHid(address, name);
-        }, 600);
-      } else if (res && res.returnValue === false) {
-        try { bridge.cancel(); } catch (e) {}
-        setStatus('Pair error: ' + (res.errorText || 'unknown'));
+        }, 1200);
       }
-    }, true);
+      lunaCall('luna://com.webos.service.bluetooth2/adapter/pair', { address: address, subscribe: true }, function (res, bridge) {
+        if (res && (res.paired === true || res.state === 'paired' || (res.returnValue === true && !res.pairing))) {
+          try { bridge.cancel(); } catch (e) {}
+          doConnect();
+        } else if (res && res.returnValue === false) {
+          try { bridge.cancel(); } catch (e) {}
+          if (res.errorText && res.errorText.toLowerCase().indexOf('already') !== -1) {
+            doConnect();
+          } else {
+            setStatus('Pair error: ' + (res.errorText || 'unknown'));
+          }
+        }
+      }, true);
+    }, false);
   }
 
   function renderPaired(devices) {
@@ -475,18 +510,31 @@
 
     lunaCall('luna://com.webos.service.bluetooth2/adapter/startDiscovery', {}, function () {}, false);
 
+    var autoPaired = false;
     var poll = setInterval(function () {
       lunaCall('luna://com.webos.service.bluetooth2/device/getStatus', {}, function (res) {
         var list = (res && res.devices) ? res.devices : [];
+        var foundGamepad = null;
         for (var i = 0; i < list.length; i++) {
           var d = list[i];
           if (!d.paired && !isMagicRemote(d) && d.address) {
             foundMap[d.address] = d;
+            if (!foundGamepad && isGamepadDevice(d)) {
+              foundGamepad = d;
+            }
           }
         }
         renderFound();
+        if (foundGamepad && !autoPaired) {
+          autoPaired = true;
+          clearInterval(poll);
+          clearTimeout(scanTimer);
+          isScanning = false;
+          $('btn-scan').textContent = STR.scan;
+          pairAndConnect(foundGamepad.address, foundGamepad.name);
+        }
       }, false);
-    }, 2500);
+    }, 1500);
 
     scanTimer = setTimeout(function () {
       clearInterval(poll);
