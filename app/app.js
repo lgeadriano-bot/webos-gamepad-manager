@@ -352,9 +352,13 @@
         }, 1200);
       }
       lunaCall('luna://com.webos.service.bluetooth2/adapter/pair', { address: address, subscribe: true }, function (res, bridge) {
-        if (res && (res.paired === true || res.state === 'paired' || (res.returnValue === true && !res.pairing))) {
+        if (res && (res.request === 'endPairing' || res.paired === true || res.state === 'paired')) {
           try { bridge.cancel(); } catch (e) {}
-          doConnect();
+          if (res.returnValue === false) {
+            setStatus('Pair error: ' + (res.errorText || 'failed'));
+          } else {
+            doConnect();
+          }
         } else if (res && res.returnValue === false) {
           try { bridge.cancel(); } catch (e) {}
           if (res.errorText && res.errorText.toLowerCase().indexOf('already') !== -1) {
