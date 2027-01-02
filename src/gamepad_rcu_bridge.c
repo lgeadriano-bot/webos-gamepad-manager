@@ -24,6 +24,7 @@
 #include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifndef KEY_ESC
@@ -163,9 +164,9 @@ struct js_event {
 };
 
 static int64_t now_ms(void) {
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return (int64_t)tv.tv_sec * 1000LL + (tv.tv_usec / 1000LL);
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000LL + (ts.tv_nsec / 1000000LL);
 }
 
 static void emit_ev(int fd, uint16_t type, uint16_t code, int32_t val) {
