@@ -199,6 +199,7 @@
       '  echo $$ > "$PIDFILE"\n' +
       '  sleep 2\n' +
       '  while true; do\n' +
+      '    if [ -f /tmp/gamepad_idle_disconnected ]; then sleep 5; continue; fi\n' +
       '    if grep -qiE "xbox|gamepad|controller|8bitdo|dualsense|dualshock|pro controller" /sys/class/input/js*/device/name 2>/dev/null; then sleep 10; continue; fi\n' +
       '    ADAPTER=$(luna-send -n 1 luna://com.webos.service.bluetooth2/adapter/getStatus "{}" 2>/dev/null)\n' +
       '    if echo "$ADAPTER" | grep -qE \'"discovering":true|"pairing":true\'; then sleep 5; continue; fi\n' +

@@ -332,6 +332,11 @@ static void mac_to_bt2(const char *uniq_mac, char *out_mac, size_t out_len) {
 }
 
 static void disconnect_gamepad_bt(const char *mac) {
+    FILE *flag = fopen("/tmp/gamepad_idle_disconnected", "w");
+    if (flag) {
+        fputs("1\n", flag);
+        fclose(flag);
+    }
     char bt2_mac[32];
     mac_to_bt2(mac, bt2_mac, sizeof(bt2_mac));
     if (bt2_mac[0]) {
@@ -417,6 +422,7 @@ int main(void) {
             ioctl(js_fd, JSIOCGBTNMAP, btnmap);
             prev_sx = 0; prev_sy = 0;
             prev_lt = 0; prev_rt = 0;
+            unlink("/tmp/gamepad_idle_disconnected");
             last_activity_ms = now_ms();
             notify_ready();
             launch_home();
@@ -433,8 +439,6 @@ int main(void) {
                 guide_power_sent = 0;
                 if (held_x) { rcu_key_state(rcu_fd, held_x, 0); held_x = 0; }
                 if (held_y) { rcu_key_state(rcu_fd, held_y, 0); held_y = 0; }
-            } else if (emustation) {
-                last_activity_ms = t; /* Never auto-disconnect while EmuStation is active */
             } else if (!held_x && !held_y && bound_mac[0] != '\0' && (t - last_activity_ms >= IDLE_DISCONNECT_MS)) {
                 disconnect_gamepad_bt(bound_mac);
                 close(js_fd);
