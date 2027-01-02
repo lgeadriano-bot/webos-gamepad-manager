@@ -337,22 +337,30 @@ static void disconnect_gamepad_bt(const char *mac) {
         fputs("1\n", flag);
         fclose(flag);
     }
+    notify_toast("Controle desligado por inatividade (2 min)");
     if (mac && strlen(mac) >= 17) {
         unsigned int b[6];
         if (sscanf(mac, "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
-            char payload[128];
-            snprintf(payload, sizeof(payload), "{\"address\":\"%02x:%02x:%02x:%02x:%02x:%02x\"}",
-                b[0], b[1], b[2], b[3], b[4], b[5]);
-            run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
-            run_luna("luna://com.webos.service.bluetooth2/gatt/disconnect", payload);
-
-            snprintf(payload, sizeof(payload), "{\"address\":\"%02x:%02x:%02x:%02x:%02x:%02x\"}",
+            char mac_rev[32], mac_norm[32], payload[128];
+            snprintf(mac_rev, sizeof(mac_rev), "%02x:%02x:%02x:%02x:%02x:%02x",
                 b[5], b[4], b[3], b[2], b[1], b[0]);
-            run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
-            run_luna("luna://com.webos.service.bluetooth2/gatt/disconnect", payload);
+            snprintf(mac_norm, sizeof(mac_norm), "%02x:%02x:%02x:%02x:%02x:%02x",
+                b[0], b[1], b[2], b[3], b[4], b[5]);
+
+            /* Block temporarily so controller disconnects cleanly and powers off */
+            snprintf(payload, sizeof(payload), "{\"address\":\"%s\",\"blocked\":true}", mac_rev);
+            run_luna("luna://com.webos.service.bluetooth2/device/setState", payload);
+            snprintf(payload, sizeof(payload), "{\"address\":\"%s\",\"blocked\":true}", mac_norm);
+            run_luna("luna://com.webos.service.bluetooth2/device/setState", payload);
+
+            /* Wait 20s for controller to power off, then unblock so user can turn it back on anytime */
+            sleep(20);
+            snprintf(payload, sizeof(payload), "{\"address\":\"%s\",\"blocked\":false}", mac_rev);
+            run_luna("luna://com.webos.service.bluetooth2/device/setState", payload);
+            snprintf(payload, sizeof(payload), "{\"address\":\"%s\",\"blocked\":false}", mac_norm);
+            run_luna("luna://com.webos.service.bluetooth2/device/setState", payload);
         }
     }
-    notify_toast("Controle desconectado por inatividade (2 min)");
 }
 
 static void reconnect_gamepad_bt(const char *bt2_mac) {
