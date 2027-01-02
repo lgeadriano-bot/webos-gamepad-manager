@@ -349,6 +349,7 @@ static void disconnect_gamepad_bt(const char *mac) {
             snprintf(payload, sizeof(payload), "{\"address\":\"%02x:%02x:%02x:%02x:%02x:%02x\"}",
                 b[5], b[4], b[3], b[2], b[1], b[0]);
             run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
+            run_luna("luna://com.webos.service.bluetooth2/gatt/disconnect", payload);
         }
     }
     notify_toast("Controle desconectado por inatividade (2 min)");
