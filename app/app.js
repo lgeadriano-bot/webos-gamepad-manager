@@ -329,9 +329,18 @@
   }
 
   function unpairDevice(address, name) {
-    lunaCall('luna://com.webos.service.bluetooth2/adapter/unpair', { address: address }, function () {
-      setStatus(STR.unpair + ': ' + (name || address));
-      setTimeout(loadPairedDevices, 1000);
+    setStatus(STR.unpair + ': ' + (name || address) + '...');
+    rootExec("pkill -f 'bluetooth2/hid/connect' 2>/dev/null; true", function () {});
+    lunaCall('luna://com.webos.service.bluetooth2/hid/disconnect', { address: address }, function () {
+      lunaCall('luna://com.webos.service.bluetooth2/adapter/unpair', { address: address }, function () {
+        if (foundMap[address]) {
+          delete foundMap[address];
+          renderFound();
+        }
+        setStatus(STR.unpair + ': ' + (name || address));
+        loadPairedDevices();
+        setTimeout(loadPairedDevices, 800);
+      }, false);
     }, false);
   }
 
