@@ -197,19 +197,18 @@
       'if [ -f "$PIDFILE" ]; then OLD=$(cat "$PIDFILE" 2>/dev/null); [ -n "$OLD" ] && kill "$OLD" 2>/dev/null; fi\n' +
       '(\n' +
       '  echo $$ > "$PIDFILE"\n' +
-      '  sleep 2\n' +
       '  while true; do\n' +
-      '    if [ -f /tmp/gamepad_idle_disconnected ]; then sleep 5; continue; fi\n' +
+      '    if [ -f /tmp/gamepad_idle_disconnected ]; then sleep 3; continue; fi\n' +
       '    if grep -qiE "xbox|gamepad|controller|8bitdo|dualsense|dualshock|pro controller" /sys/class/input/js*/device/name 2>/dev/null; then sleep 10; continue; fi\n' +
       '    ADAPTER=$(luna-send -n 1 luna://com.webos.service.bluetooth2/adapter/getStatus "{}" 2>/dev/null)\n' +
-      '    if echo "$ADAPTER" | grep -qE \'"discovering":true|"pairing":true\'; then sleep 5; continue; fi\n' +
+      '    if echo "$ADAPTER" | grep -qE \'"discovering":true|"pairing":true\'; then sleep 3; continue; fi\n' +
       '    DEVS=$(luna-send -n 1 luna://com.webos.service.bluetooth2/device/getStatus "{}" 2>/dev/null)\n' +
       '    ADDRS=$(echo "$DEVS" | tr "{" "\\n" | grep \'"paired":true\' | grep -iE "xbox|gamepad|controller|8bitdo|dualsense|dualshock|pro controller" | grep -v \'"connectedProfiles":\\["\' | sed -n \'s/.*"address":"\\([^"]*\\)".*/\\1/p\')\n' +
       '    for A in $ADDRS; do\n' +
       '      luna-send -n 1 luna://com.webos.service.bluetooth2/hid/connect "{\\"address\\":\\"$A\\"}" >/dev/null 2>&1 &\n' +
-      '      LPID=$!; sleep 4; kill "$LPID" 2>/dev/null\n' +
+      '      LPID=$!; sleep 3; kill "$LPID" 2>/dev/null\n' +
       '    done\n' +
-      '    sleep 5\n' +
+      '    sleep 3\n' +
       '  done\n' +
       ') >/tmp/gamepad_autoconnect.log 2>&1 &\n' +
       'EOF\n' +
@@ -254,6 +253,8 @@
   function showRebootPopupAndReboot() {
     if (rebootScheduled) return;
     rebootScheduled = true;
+    /* Freeze RCU bridge immediately so it never interrupts the mandatory reboot */
+    rootExec('touch /tmp/gamepad_rcu_disabled', function () {});
 
     var overlay = document.createElement('div');
     overlay.id = 'reboot-popup-overlay';
