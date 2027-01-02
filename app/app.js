@@ -354,8 +354,17 @@
   }
 
   function isGamepadDevice(dev) {
-    var name = (dev && dev.name ? dev.name : '').toLowerCase();
-    return /xbox|gamepad|controller|8bitdo|dualsense|dualshock|pro controller|joy-con|ipega|gamesir|logitech|stadia|luna|steelseries|razer|hori|powera|flydigi|wireless controller/.test(name);
+    if (!dev) return false;
+    var name = (dev.name || '').toLowerCase();
+    if (/xbox|gamepad|controller|joystick|8bitdo|dualsense|dualshock|pro controller|joy-con|ipega|gamesir|logitech|stadia|luna|steelseries|razer|hori|powera|flydigi|wireless controller|nintendo|ps4|ps5|dual sense|mocute|terios|gulikit|easySMX/i.test(name)) {
+      return true;
+    }
+    var cod = dev.classOfDevice || 0;
+    // Bluetooth HID Major Class 0x0500 (1280) + Gamepad (0x08) or Joystick (0x04)
+    if ((cod & 0x1F00) === 0x0500 && ((cod & 0x0C) === 0x08 || (cod & 0x0C) === 0x04)) {
+      return true;
+    }
+    return false;
   }
 
   var rebootScheduled = false;
@@ -586,9 +595,9 @@
         var foundGamepad = null;
         for (var i = 0; i < list.length; i++) {
           var d = list[i];
-          if (!d.paired && !isMagicRemote(d) && d.address) {
+          if (!d.paired && !isMagicRemote(d) && d.address && isGamepadDevice(d)) {
             foundMap[d.address] = d;
-            if (!foundGamepad && isGamepadDevice(d)) {
+            if (!foundGamepad) {
               foundGamepad = d;
             }
           }
