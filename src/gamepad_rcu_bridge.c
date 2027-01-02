@@ -337,13 +337,19 @@ static void disconnect_gamepad_bt(const char *mac) {
         fputs("1\n", flag);
         fclose(flag);
     }
-    char bt2_mac[32];
-    mac_to_bt2(mac, bt2_mac, sizeof(bt2_mac));
-    if (bt2_mac[0]) {
-        char payload[128];
-        snprintf(payload, sizeof(payload), "{\"address\":\"%s\"}", bt2_mac);
-        run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
-        run_luna("luna://com.webos.service.bluetooth2/gatt/disconnect", payload);
+    if (mac && strlen(mac) >= 17) {
+        unsigned int b[6];
+        if (sscanf(mac, "%x:%x:%x:%x:%x:%x", &b[0], &b[1], &b[2], &b[3], &b[4], &b[5]) == 6) {
+            char payload[128];
+            snprintf(payload, sizeof(payload), "{\"address\":\"%02x:%02x:%02x:%02x:%02x:%02x\"}",
+                b[0], b[1], b[2], b[3], b[4], b[5]);
+            run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
+            run_luna("luna://com.webos.service.bluetooth2/gatt/disconnect", payload);
+
+            snprintf(payload, sizeof(payload), "{\"address\":\"%02x:%02x:%02x:%02x:%02x:%02x\"}",
+                b[5], b[4], b[3], b[2], b[1], b[0]);
+            run_luna("luna://com.webos.service.bluetooth2/hid/disconnect", payload);
+        }
     }
     notify_toast("Controle desconectado por inatividade (2 min)");
 }
