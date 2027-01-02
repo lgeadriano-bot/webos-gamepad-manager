@@ -40,6 +40,9 @@
       scanDone: 'Busca finalizada.',
       pairingMsg: 'Pareando com ',
       connectingMsg: 'Conectando HID em ',
+      autoPairingBadge: 'Pareando automaticamente...',
+      rebootTitle: 'Controle Pareado!',
+      rebootMsg: 'A TV será reiniciada em {s} segundos para ativar o controle...',
       rcuInstalled: 'Modo Controle Remoto instalado e ativado!',
       rcuToggledOn: 'Modo Controle Remoto ativado.',
       rcuToggledOff: 'Modo Controle Remoto pausado.',
@@ -79,6 +82,9 @@
       scanDone: 'Búsqueda finalizada.',
       pairingMsg: 'Emparejando con ',
       connectingMsg: 'Conectando HID a ',
+      autoPairingBadge: 'Emparejando automáticamente...',
+      rebootTitle: '¡Mando Emparejado!',
+      rebootMsg: 'La TV se reiniciará en {s} segundos para activar el mando...',
       rcuInstalled: '¡Modo Mando instalado y activado!',
       rcuToggledOn: 'Modo Mando activado.',
       rcuToggledOff: 'Modo Mando pausado.',
@@ -118,6 +124,9 @@
       scanDone: 'Scan finished.',
       pairingMsg: 'Pairing with ',
       connectingMsg: 'Connecting HID to ',
+      autoPairingBadge: 'Auto-pairing...',
+      rebootTitle: 'Controller Paired!',
+      rebootMsg: 'The TV will reboot in {s} seconds to activate the controller...',
       rcuInstalled: 'Remote Mode bridge installed and enabled!',
       rcuToggledOn: 'Remote Mode enabled.',
       rcuToggledOff: 'Remote Mode paused.',
@@ -349,16 +358,63 @@
     return /xbox|gamepad|controller|8bitdo|dualsense|dualshock|pro controller|joy-con|ipega|gamesir|logitech|stadia|luna|steelseries|razer|hori|powera|flydigi|wireless controller/.test(name);
   }
 
+  var rebootScheduled = false;
+
+  function showRebootPopupAndReboot() {
+    if (rebootScheduled) return;
+    rebootScheduled = true;
+
+    var overlay = document.createElement('div');
+    overlay.id = 'reboot-popup-overlay';
+    overlay.style.cssText =
+      'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.82);' +
+      'display:flex;align-items:center;justify-content:center;z-index:99999;';
+
+    var box = document.createElement('div');
+    box.style.cssText =
+      'background:linear-gradient(145deg,#181c28,#0d1018);border:3px solid #f59e0b;' +
+      'border-radius:18px;padding:40px 56px;text-align:center;max-width:760px;' +
+      'box-shadow:0 0 40px rgba(245,158,11,0.45);';
+
+    var h = document.createElement('div');
+    h.style.cssText = 'font-size:34px;font-weight:800;color:#4ade80;margin-bottom:16px;';
+    h.textContent = STR.rebootTitle;
+
+    var p = document.createElement('div');
+    p.style.cssText = 'font-size:24px;font-weight:600;color:#f8fafc;line-height:1.4;';
+
+    box.appendChild(h);
+    box.appendChild(p);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+
+    var secs = 5;
+    function updateText() {
+      p.textContent = STR.rebootMsg.replace('{s}', String(secs));
+    }
+    updateText();
+
+    var iv = setInterval(function () {
+      secs--;
+      if (secs > 0) {
+        updateText();
+      } else {
+        clearInterval(iv);
+        p.textContent = STR.rebootMsg.replace('{s}', '0');
+        rootExec('sync; reboot', function () {});
+      }
+    }, 1000);
+  }
+
   function pairAndConnect(address, name) {
     setStatus(STR.pairingMsg + (name || address) + '...');
     lunaCall('luna://com.webos.service.bluetooth2/adapter/cancelDiscovery', {}, function () {
-      var hidCalled = false;
-      function doConnect() {
-        if (hidCalled) return;
-        hidCalled = true;
-        setTimeout(function () {
-          connectHid(address, name);
-        }, 1200);
+      var done = false;
+      function onPairedSuccess() {
+        if (done) return;
+        done = true;
+        loadPairedDevices();
+        showRebootPopupAndReboot();
       }
       lunaCall('luna://com.webos.service.bluetooth2/adapter/pair', { address: address, subscribe: true }, function (res, bridge) {
         if (res && (res.request === 'endPairing' || res.paired === true || res.state === 'paired')) {
@@ -366,12 +422,12 @@
           if (res.returnValue === false) {
             setStatus('Pair error: ' + (res.errorText || 'failed'));
           } else {
-            doConnect();
+            onPairedSuccess();
           }
         } else if (res && res.returnValue === false) {
           try { bridge.cancel(); } catch (e) {}
           if (res.errorText && res.errorText.toLowerCase().indexOf('already') !== -1) {
-            doConnect();
+            onPairedSuccess();
           } else {
             setStatus('Pair error: ' + (res.errorText || 'unknown'));
           }
@@ -483,14 +539,11 @@
         var actions = document.createElement('div');
         actions.className = 'device-actions';
 
-        var btnPair = document.createElement('button');
-        btnPair.className = 'btn btn-sm btn-primary focusable';
-        btnPair.textContent = STR.pair;
-        btnPair.onclick = function () {
-          pairAndConnect(dev.address, dev.name);
-        };
+        var badge = document.createElement('span');
+        badge.style.cssText = 'font-size:13px;font-weight:700;color:#f59e0b;padding:4px 8px;';
+        badge.textContent = STR.autoPairingBadge;
 
-        actions.appendChild(btnPair);
+        actions.appendChild(badge);
         card.appendChild(info);
         card.appendChild(actions);
         container.appendChild(card);
