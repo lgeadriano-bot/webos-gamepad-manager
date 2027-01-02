@@ -42,7 +42,7 @@
       connectingMsg: 'Conectando HID em ',
       autoPairingBadge: 'Pareando automaticamente...',
       rebootTitle: 'Controle Pareado!',
-      rebootMsg: 'A TV será reiniciada em {s} segundos para ativar o controle...',
+      rebootMsg: 'Reiniciando a TV em {s}s...',
       rcuInstalled: 'Modo Controle Remoto instalado e ativado!',
       rcuToggledOn: 'Modo Controle Remoto ativado.',
       rcuToggledOff: 'Modo Controle Remoto pausado.',
@@ -84,7 +84,7 @@
       connectingMsg: 'Conectando HID a ',
       autoPairingBadge: 'Emparejando automáticamente...',
       rebootTitle: '¡Mando Emparejado!',
-      rebootMsg: 'La TV se reiniciará en {s} segundos para activar el mando...',
+      rebootMsg: 'Reiniciando la TV en {s}s...',
       rcuInstalled: '¡Modo Mando instalado y activado!',
       rcuToggledOn: 'Modo Mando activado.',
       rcuToggledOff: 'Modo Mando pausado.',
@@ -126,7 +126,7 @@
       connectingMsg: 'Connecting HID to ',
       autoPairingBadge: 'Auto-pairing...',
       rebootTitle: 'Controller Paired!',
-      rebootMsg: 'The TV will reboot in {s} seconds to activate the controller...',
+      rebootMsg: 'Rebooting TV in {s}s...',
       rcuInstalled: 'Remote Mode bridge installed and enabled!',
       rcuToggledOn: 'Remote Mode enabled.',
       rcuToggledOff: 'Remote Mode paused.',
@@ -367,30 +367,29 @@
     var overlay = document.createElement('div');
     overlay.id = 'reboot-popup-overlay';
     overlay.style.cssText =
-      'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.82);' +
+      'position:fixed;top:0;left:0;width:1920px;height:1080px;background:rgba(4,6,12,0.88);' +
       'display:flex;align-items:center;justify-content:center;z-index:99999;';
 
     var box = document.createElement('div');
     box.style.cssText =
-      'background:linear-gradient(145deg,#181c28,#0d1018);border:3px solid #f59e0b;' +
-      'border-radius:18px;padding:40px 56px;text-align:center;max-width:760px;' +
-      'box-shadow:0 0 40px rgba(245,158,11,0.45);';
+      'position:relative;width:1360px;height:765px;border-radius:22px;overflow:hidden;' +
+      'background:#0d1018 url("reboot_popup.jpg") center/cover no-repeat;' +
+      'border:3px solid #f59e0b;box-shadow:0 0 55px rgba(245,158,11,0.45),0 0 28px rgba(200,16,46,0.55);';
 
-    var h = document.createElement('div');
-    h.style.cssText = 'font-size:34px;font-weight:800;color:#4ade80;margin-bottom:16px;';
-    h.textContent = STR.rebootTitle;
+    var countEl = document.createElement('div');
+    countEl.style.cssText =
+      'position:absolute;left:50%;bottom:11.5%;transform:translateX(-50%);' +
+      'font-size:34px;font-weight:900;color:#fbbf24;letter-spacing:1px;' +
+      'text-shadow:0 0 18px rgba(245,158,11,0.75),0 2px 6px rgba(0,0,0,0.95);' +
+      'white-space:nowrap;';
 
-    var p = document.createElement('div');
-    p.style.cssText = 'font-size:24px;font-weight:600;color:#f8fafc;line-height:1.4;';
-
-    box.appendChild(h);
-    box.appendChild(p);
+    box.appendChild(countEl);
     overlay.appendChild(box);
     document.body.appendChild(overlay);
 
-    var secs = 5;
+    var secs = 12;
     function updateText() {
-      p.textContent = STR.rebootMsg.replace('{s}', String(secs));
+      countEl.textContent = STR.rebootMsg.replace('{s}', String(secs));
     }
     updateText();
 
@@ -400,7 +399,7 @@
         updateText();
       } else {
         clearInterval(iv);
-        p.textContent = STR.rebootMsg.replace('{s}', '0');
+        countEl.textContent = STR.rebootMsg.replace('{s}', '0');
         rootExec('sync; reboot', function () {});
       }
     }, 1000);
